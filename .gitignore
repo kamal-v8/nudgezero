@@ -35,3 +35,5 @@ sarvam-hackathon-rank.png
 .vscode/
 .idea/
 *.log
+*.tsbuildinfo
+client/tsconfig.tsbuildinfo

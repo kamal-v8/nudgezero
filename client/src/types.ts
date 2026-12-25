@@ -45,11 +45,24 @@ export interface ExecutionArtifact {
   platform?: string;
   hook?: string;
   draft?: string;
+  xDraft?: string;
+  linkedInDraft?: string;
   hashtags?: string[];
   charCount?: number;
+  workSeconds?: number;
+  restSeconds?: number;
   timerSeconds?: number;
   spokenScript?: string;
   pagesProcessed?: number;
+  isShrunkTwice?: boolean;
+}
+
+export interface PipelineTraceItem {
+  service: string;
+  step: string;
+  latencyMs: number;
+  estimatedCostInr: number;
+  detail?: string;
 }
 
 export interface AudioPayload {
@@ -72,6 +85,20 @@ export interface CreditSummary {
   }>;
 }
 
+export interface MotionStats {
+  movesStartedToday: number;
+  nudgesRunToday: number;
+  totalCompleted: number;
+  totalSessions: number;
+}
+
+export interface RecallFeedback {
+  score: number;
+  verdict: string;
+  feedback: string;
+  missingPoint?: string;
+}
+
 export interface NudgeSession {
   id: number;
   createdAt: string;
@@ -82,6 +109,7 @@ export interface NudgeSession {
   diagnosis: Diagnosis;
   artifact: ExecutionArtifact;
   spokenScript: string;
+  pipelineTrace?: PipelineTraceItem[];
   hasAudio: boolean;
   estimatedCostInr: number;
   completed: boolean;
@@ -92,7 +120,9 @@ export interface NudgeResponse {
   diagnosis: Diagnosis;
   artifact: ExecutionArtifact;
   spokenScript: string;
+  pipelineTrace?: PipelineTraceItem[];
   audio: AudioPayload | null;
   estimatedCostInr: number;
   credits: CreditSummary;
+  stats?: MotionStats;
 }

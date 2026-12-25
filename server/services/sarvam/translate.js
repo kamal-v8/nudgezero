@@ -59,7 +59,7 @@ export async function translateText({
   text,
   sourceLanguageCode = 'auto',
   targetLanguageCode = 'hi-IN',
-  mode = 'modern-colloquial',
+  mode = 'formal',
 }) {
   const input = String(text || '').trim().slice(0, 2000);
   if (!input) {

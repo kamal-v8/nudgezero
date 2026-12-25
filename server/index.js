@@ -12,11 +12,16 @@ import {
   resolveLanguage,
 } from './config/languages.js';
 import {
+  clearAllSessions,
   getCreditSummary,
+  getMotionStats,
   getSessionById,
+  getStorageEngine,
   listSessions,
+  restoreSessions,
   saveSession,
   toggleSessionComplete,
+  updateSessionArtifact,
 } from './db.js';
 import {
   GuardrailError,
@@ -24,14 +29,17 @@ import {
   extractHttpStatus,
 } from './middleware/guardrails.js';
 import { extractBookExcerpt } from './services/sarvam/documentAi.js';
-import { generateExecutionArtifact } from './services/sarvam/llm105b.js';
+import {
+  checkBookRecall,
+  generateExecutionArtifact,
+  shrinkArtifactFurther,
+} from './services/sarvam/llm105b.js';
 import { diagnoseProcrastination } from './services/sarvam/prism.js';
 import { transcribeAudio } from './services/sarvam/saaras.js';
 import { identifyLanguage, translateText } from './services/sarvam/translate.js';
-import { synthesizeSpeech } from './services/sarvam/tts.js';
+import { PUBLIC_TTS_LABEL, synthesizeSpeech } from './services/sarvam/tts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// Ensure .env is loaded even when started from server/
 if (!process.env.SARVAM_API_KEY) {
   const dotenv = await import('dotenv');
   dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
@@ -70,19 +78,20 @@ function handleError(res, err) {
   });
 }
 
-// Health check — never exposes API key, unreleased TTS model ID, or preview URL.
+// Health check: never exposes API key, unreleased TTS model ID, or preview URL.
 app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'nudgezero-server',
+    storage: getStorageEngine(),
     hasApiKey: Boolean(process.env.SARVAM_API_KEY && process.env.SARVAM_API_KEY !== 'your_sarvam_api_key_here'),
     indicLanguages: INDIC_LANGUAGE_COUNT,
-    ttsLabel: "Sarvam's latest TTS model",
+    ttsLabel: PUBLIC_TTS_LABEL,
     products: [
       'saaras-v4',
       'sarvam-prism',
       'sarvam-105b',
-      'tts',
+      'sarvam-tts',
       'translate',
       'document-ai',
     ],
@@ -106,6 +115,10 @@ app.get('/api/credits', (_req, res) => {
   res.json(getCreditSummary());
 });
 
+app.get('/api/stats', (_req, res) => {
+  res.json(getMotionStats());
+});
+
 app.get('/api/sessions', (req, res) => {
   const limit = Math.min(50, Math.max(1, Number(req.query.limit || 20)));
   res.json({ sessions: listSessions(limit) });
@@ -116,24 +129,36 @@ app.patch('/api/sessions/:id/complete', (req, res) => {
   const existing = getSessionById(id);
   if (!existing) return res.status(404).json({ error: 'Session not found.' });
   const updated = toggleSessionComplete(id, req.body?.completed !== false);
-  res.json({ session: updated });
+  res.json({ session: updated, stats: getMotionStats() });
+});
+
+app.delete('/api/sessions', (_req, res) => {
+  const backup = clearAllSessions();
+  res.json({ cleared: backup.length, backup, stats: getMotionStats() });
+});
+
+app.post('/api/sessions/restore', (req, res) => {
+  const restored = restoreSessions(req.body?.backup || []);
+  res.json({ sessions: restored, stats: getMotionStats() });
 });
 
 // Core NudgeZero Pipeline:
-// Voice (Saaras v4) OR Text -> Language ID (optional) -> Prism Diagnosis
-// -> Sarvam 105B Artifact -> Env-Configured TTS -> SQLite persistence
+// Voice (Saaras v4) OR Text -> Language ID -> Prism Diagnosis -> Sarvam 105B
+// -> Sarvam TTS -> SQLite persistence + per-step pipeline trace
 app.post('/api/nudge', audioUpload.single('audio'), async (req, res) => {
+  const pipelineTrace = [];
   try {
     const requestedLang = req.body?.languageCode || 'en-IN';
     const modeOverride = req.body?.modeOverride || 'auto';
     const generateAudio = req.body?.generateAudio !== 'false' && req.body?.generateAudio !== false;
     const durationSec = req.body?.durationSec ? Number(req.body.durationSec) : undefined;
     let transcript = String(req.body?.text || '').trim();
-    let inputType = req.file ? 'voice' : 'text';
+    const inputType = req.file ? 'voice' : 'text';
     let detectedLanguage = requestedLang;
     let totalCost = 0;
 
     if (req.file) {
+      const t0 = Date.now();
       const stt = await transcribeAudio({
         buffer: req.file.buffer,
         filename: req.file.originalname || 'rant.webm',
@@ -145,55 +170,128 @@ app.post('/api/nudge', audioUpload.single('audio'), async (req, res) => {
       transcript = stt.transcript;
       detectedLanguage = stt.languageCode;
       totalCost += stt.estimatedCostInr;
+      pipelineTrace.push({
+        service: 'Saaras v4',
+        step: 'Speech-to-Text',
+        latencyMs: Date.now() - t0,
+        estimatedCostInr: stt.estimatedCostInr,
+        detail: `${stt.languageCode} (${stt.mimeType})`,
+      });
     }
 
     if (!transcript) {
       throw new GuardrailError('Please speak a short rant or enter what you are avoiding.', 400, 'EMPTY_INPUT');
     }
 
-    // Run Language ID when user picks auto or types text
     if (requestedLang === 'auto' || !req.file) {
+      const t0 = Date.now();
       try {
         const lid = await identifyLanguage(transcript);
         detectedLanguage = lid.languageCode;
         totalCost += lid.estimatedCostInr;
+        pipelineTrace.push({
+          service: 'Mayura / Translate LID',
+          step: 'Language ID',
+          latencyMs: Date.now() - t0,
+          estimatedCostInr: lid.estimatedCostInr,
+          detail: `Detected ${lid.languageCode}`,
+        });
       } catch {
-        // Non-fatal fallback
         detectedLanguage = requestedLang === 'auto' ? 'en-IN' : requestedLang;
       }
     }
 
     const targetLang = resolveLanguage(requestedLang === 'auto' ? detectedLanguage : requestedLang);
 
-    // 2. Prism probabilistic diagnosis
-    const diagnosis = await diagnoseProcrastination(transcript);
+    // 1b. Normalize non-English text to English via Sarvam Translate before Prism
+    // so Indic scripts (Kannada, Tamil, Hindi, etc.) classify accurately.
+    let prismInput = transcript;
+    if (targetLang.code !== 'en-IN' || (detectedLanguage && detectedLanguage !== 'en-IN')) {
+      const tTrans = Date.now();
+      try {
+        const srcCode =
+          detectedLanguage && detectedLanguage !== 'auto'
+            ? detectedLanguage
+            : targetLang.code;
+        const normalized = await translateText({
+          text: transcript,
+          sourceLanguageCode: srcCode,
+          targetLanguageCode: 'en-IN',
+        });
+        if (normalized.translatedText) {
+          prismInput = normalized.translatedText;
+        }
+        totalCost += normalized.estimatedCostInr;
+        pipelineTrace.push({
+          service: 'Mayura / Sarvam Translate',
+          step: 'Normalize for Prism',
+          latencyMs: Date.now() - tTrans,
+          estimatedCostInr: normalized.estimatedCostInr,
+          detail: `${srcCode} -> en-IN`,
+        });
+      } catch {
+        // Non-fatal fallback: classify original text
+        prismInput = transcript;
+      }
+    }
+
+    // 2. Prism probabilistic diagnosis (runs on English-normalized text when Indic)
+    const tPrism = Date.now();
+    const diagnosis = await diagnoseProcrastination(prismInput);
     totalCost += diagnosis.estimatedCostInr;
+    pipelineTrace.push({
+      service: 'Sarvam Prism',
+      step: 'Blocker Diagnosis',
+      latencyMs: Date.now() - tPrism,
+      estimatedCostInr: diagnosis.estimatedCostInr,
+      detail: `${diagnosis.blockerType} ${(diagnosis.blockerProbability * 100).toFixed(0)}%, ${diagnosis.mode} ${(diagnosis.modeProbability * 100).toFixed(0)}%, shrink ${(diagnosis.shrinkProbability * 100).toFixed(0)}%`,
+    });
 
     // 3. Sarvam 105B executable artifact
+    const llmInput =
+      prismInput !== transcript
+        ? `${transcript}\n(English meaning: ${prismInput})`
+        : transcript;
+    const tLlm = Date.now();
     const generated = await generateExecutionArtifact({
-      transcript,
+      transcript: llmInput,
       diagnosis,
       languageCode: targetLang.code,
       modeOverride,
     });
     totalCost += generated.estimatedCostInr;
+    pipelineTrace.push({
+      service: 'Sarvam 105B',
+      step: 'Action Artifact',
+      latencyMs: Date.now() - tLlm,
+      estimatedCostInr: generated.estimatedCostInr,
+      detail: `${generated.mode} (${generated.inputTokens + generated.outputTokens} tokens)`,
+    });
 
-    // 4. Env-configured TTS spoken nudge
+    // 4. Env-configured Sarvam TTS spoken nudge
     let tts = {
       audioBase64: null,
       mimeType: 'audio/wav',
       chars: 0,
       estimatedCostInr: 0,
-      providerLabel: "Sarvam's latest TTS model",
+      providerLabel: PUBLIC_TTS_LABEL,
     };
 
     if (generateAudio && generated.spokenScript) {
+      const tTts = Date.now();
       tts = await synthesizeSpeech({
         text: generated.spokenScript,
         languageCode: targetLang.code,
         isBookRecap: generated.mode === 'books',
       });
       totalCost += tts.estimatedCostInr;
+      pipelineTrace.push({
+        service: PUBLIC_TTS_LABEL,
+        step: 'Voice Nudge',
+        latencyMs: Date.now() - tTts,
+        estimatedCostInr: tts.estimatedCostInr,
+        detail: `${tts.chars} chars (${targetLang.code})`,
+      });
     }
 
     const saved = saveSession({
@@ -210,6 +308,7 @@ app.post('/api/nudge', audioUpload.single('audio'), async (req, res) => {
       frictionScore: diagnosis.frictionScore,
       artifact: generated.artifact,
       spokenScript: generated.spokenScript,
+      pipelineTrace,
       audioMime: tts.audioBase64 ? tts.mimeType : null,
       hasAudio: Boolean(tts.audioBase64),
       estimatedCostInr: Number(totalCost.toFixed(4)),
@@ -220,6 +319,7 @@ app.post('/api/nudge', audioUpload.single('audio'), async (req, res) => {
       diagnosis,
       artifact: generated.artifact,
       spokenScript: generated.spokenScript,
+      pipelineTrace,
       audio: tts.audioBase64
         ? {
             base64: tts.audioBase64,
@@ -229,99 +329,297 @@ app.post('/api/nudge', audioUpload.single('audio'), async (req, res) => {
         : null,
       estimatedCostInr: Number(totalCost.toFixed(4)),
       credits: getCreditSummary(),
+      stats: getMotionStats(),
     });
   } catch (err) {
     handleError(res, err);
   }
 });
 
-// Books Mode: Upload up to 3-page PDF/image -> Document AI extract -> 60s spoken recap + recall question
+// "Too Heavy? Shrink Again" endpoint -> cuts task down to a 2-minute ultra-minimal starter
+app.post('/api/nudge/shrink', async (req, res) => {
+  try {
+    const { sessionId, languageCode = 'en-IN', transcript = '', artifact = null, generateAudio = true } = req.body || {};
+    const t0 = Date.now();
+    const shrunk = await shrinkArtifactFurther({ transcript, artifact, languageCode });
+    const trace = [
+      {
+        service: 'Sarvam 105B',
+        step: 'Shrink to 2 Min',
+        latencyMs: Date.now() - t0,
+        estimatedCostInr: shrunk.estimatedCostInr,
+        detail: `${shrunk.inputTokens + shrunk.outputTokens} tokens`,
+      },
+    ];
+    let totalCost = shrunk.estimatedCostInr;
+
+    let tts = { audioBase64: null, mimeType: 'audio/wav', chars: 0, estimatedCostInr: 0, providerLabel: PUBLIC_TTS_LABEL };
+    if (generateAudio && shrunk.spokenScript) {
+      const tTts = Date.now();
+      tts = await synthesizeSpeech({ text: shrunk.spokenScript, languageCode });
+      totalCost += tts.estimatedCostInr;
+      trace.push({
+        service: PUBLIC_TTS_LABEL,
+        step: '2-Min Voice Nudge',
+        latencyMs: Date.now() - tTts,
+        estimatedCostInr: tts.estimatedCostInr,
+        detail: `${tts.chars} chars (${languageCode})`,
+      });
+    }
+
+    let updatedSession = null;
+    if (sessionId) {
+      updatedSession = updateSessionArtifact(Number(sessionId), {
+        artifact: shrunk.artifact,
+        spokenScript: shrunk.spokenScript,
+        extraCostInr: totalCost,
+        extraTrace: trace,
+      });
+    }
+
+    res.json({
+      session: updatedSession,
+      artifact: shrunk.artifact,
+      spokenScript: shrunk.spokenScript,
+      pipelineTrace: updatedSession?.pipelineTrace || trace,
+      audio: tts.audioBase64
+        ? { base64: tts.audioBase64, mimeType: tts.mimeType, providerLabel: tts.providerLabel }
+        : null,
+      estimatedCostInr: Number(totalCost.toFixed(4)),
+      credits: getCreditSummary(),
+    });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Shared Books Mode pipeline runner (used by both JSON and SSE stream routes)
+async function runBookPipeline({ file, languageCode, note, generateAudio, onProgress }) {
+  const targetLang = resolveLanguage(languageCode || 'en-IN');
+  const pipelineTrace = [];
+  let totalCost = 0;
+
+  const tDoc = Date.now();
+  const docResult = await extractBookExcerpt({
+    buffer: file.buffer,
+    filename: file.originalname || 'chapter.pdf',
+    mimeType: file.mimetype || 'application/pdf',
+    languageCode: targetLang.code,
+    onProgress,
+  });
+  totalCost += docResult.estimatedCostInr;
+  pipelineTrace.push({
+    service: 'Sarvam Document AI',
+    step: 'Extract Pages',
+    latencyMs: Date.now() - tDoc,
+    estimatedCostInr: docResult.estimatedCostInr,
+    detail: `${docResult.pagesProcessed} page(s), ${targetLang.code}`,
+  });
+
+  onProgress?.({ stage: 'recapping', label: 'Generating 60s audio recap' });
+
+  const summaryInput = note
+    ? `I want to resume reading this book. Note: ${note}. Chapter: ${docResult.extracted?.chapter_title || 'Uploaded excerpt'}`
+    : `Give me a quick recap of this uploaded book excerpt so I stop stalling and resume reading: ${docResult.extracted?.chapter_title || 'Uploaded excerpt'}`;
+
+  const tPrism = Date.now();
+  const diagnosis = await diagnoseProcrastination(summaryInput);
+  totalCost += diagnosis.estimatedCostInr;
+  pipelineTrace.push({
+    service: 'Sarvam Prism',
+    step: 'Blocker Diagnosis',
+    latencyMs: Date.now() - tPrism,
+    estimatedCostInr: diagnosis.estimatedCostInr,
+    detail: `${diagnosis.blockerType} ${(diagnosis.blockerProbability * 100).toFixed(0)}%`,
+  });
+
+  const tLlm = Date.now();
+  const generated = await generateExecutionArtifact({
+    transcript: summaryInput,
+    diagnosis: { ...diagnosis, mode: 'books' },
+    languageCode: targetLang.code,
+    modeOverride: 'books',
+    bookContext: docResult.extracted,
+  });
+  totalCost += generated.estimatedCostInr;
+  pipelineTrace.push({
+    service: 'Sarvam 105B',
+    step: '60s Recap & Question',
+    latencyMs: Date.now() - tLlm,
+    estimatedCostInr: generated.estimatedCostInr,
+    detail: `${generated.inputTokens + generated.outputTokens} tokens`,
+  });
+
+  let tts = { audioBase64: null, mimeType: 'audio/wav', chars: 0, estimatedCostInr: 0, providerLabel: PUBLIC_TTS_LABEL };
+  if (generateAudio && generated.spokenScript) {
+    onProgress?.({ stage: 'synthesizing', label: 'Synthesizing voice' });
+    const tTts = Date.now();
+    tts = await synthesizeSpeech({
+      text: generated.spokenScript,
+      languageCode: targetLang.code,
+      isBookRecap: true,
+    });
+    totalCost += tts.estimatedCostInr;
+    pipelineTrace.push({
+      service: PUBLIC_TTS_LABEL,
+      step: 'Recap Audio',
+      latencyMs: Date.now() - tTts,
+      estimatedCostInr: tts.estimatedCostInr,
+      detail: `${tts.chars} chars (${targetLang.code})`,
+    });
+  }
+
+  const saved = saveSession({
+    inputType: 'book',
+    languageCode: targetLang.code,
+    detectedLanguage: docResult.languageCode,
+    transcript: docResult.extracted?.chapter_title || file.originalname || 'Book excerpt',
+    mode: 'books',
+    blockerType: diagnosis.blockerType,
+    shouldShrink: diagnosis.shouldShrink,
+    shrinkProbability: diagnosis.shrinkProbability,
+    blockerProbability: diagnosis.blockerProbability,
+    modeProbability: diagnosis.modeProbability,
+    frictionScore: diagnosis.frictionScore,
+    artifact: {
+      ...generated.artifact,
+      extracted: docResult.extracted,
+      pagesProcessed: docResult.pagesProcessed,
+    },
+    spokenScript: generated.spokenScript,
+    pipelineTrace,
+    audioMime: tts.audioBase64 ? tts.mimeType : null,
+    hasAudio: Boolean(tts.audioBase64),
+    estimatedCostInr: Number(totalCost.toFixed(4)),
+  });
+
+  return {
+    session: saved,
+    extracted: docResult.extracted,
+    pagesProcessed: docResult.pagesProcessed,
+    diagnosis,
+    artifact: saved.artifact,
+    spokenScript: generated.spokenScript,
+    pipelineTrace,
+    audio: tts.audioBase64
+      ? { base64: tts.audioBase64, mimeType: tts.mimeType, providerLabel: tts.providerLabel }
+      : null,
+    estimatedCostInr: Number(totalCost.toFixed(4)),
+    credits: getCreditSummary(),
+    stats: getMotionStats(),
+  };
+}
+
 app.post('/api/books/analyze', docUpload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
       throw new GuardrailError('Upload a book page photo (PNG/JPEG) or a PDF (max 3 pages).', 400, 'MISSING_FILE');
     }
-    const targetLang = resolveLanguage(req.body?.languageCode || 'en-IN');
-    const note = String(req.body?.note || '').trim();
-    const generateAudio = req.body?.generateAudio !== 'false' && req.body?.generateAudio !== false;
-
-    const docResult = await extractBookExcerpt({
-      buffer: req.file.buffer,
-      filename: req.file.originalname || 'chapter.pdf',
-      mimeType: req.file.mimetype || 'application/pdf',
-      languageCode: targetLang.code,
+    const payload = await runBookPipeline({
+      file: req.file,
+      languageCode: req.body?.languageCode || 'en-IN',
+      note: String(req.body?.note || '').trim(),
+      generateAudio: req.body?.generateAudio !== 'false' && req.body?.generateAudio !== false,
     });
+    res.json(payload);
+  } catch (err) {
+    handleError(res, err);
+  }
+});
 
-    let totalCost = docResult.estimatedCostInr;
-    const summaryInput = note
-      ? `I want to resume reading this book. Note: ${note}. Chapter: ${docResult.extracted?.chapter_title || 'Uploaded excerpt'}`
-      : `Give me a quick recap of this uploaded book excerpt so I stop stalling and resume reading: ${docResult.extracted?.chapter_title || 'Uploaded excerpt'}`;
+// SSE version of Books Mode for live step progress in the UI
+app.post('/api/books/analyze-stream', docUpload.single('file'), async (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
 
-    const diagnosis = await diagnoseProcrastination(summaryInput);
-    totalCost += diagnosis.estimatedCostInr;
+  const sendEvent = (event, data) => {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
 
-    const generated = await generateExecutionArtifact({
-      transcript: summaryInput,
-      diagnosis: { ...diagnosis, mode: 'books' },
-      languageCode: targetLang.code,
-      modeOverride: 'books',
-      bookContext: docResult.extracted,
+  try {
+    if (!req.file) {
+      sendEvent('error', { error: 'Upload a book page photo (PNG/JPEG/WebP) or a PDF (max 3 pages).' });
+      return res.end();
+    }
+    const payload = await runBookPipeline({
+      file: req.file,
+      languageCode: req.body?.languageCode || 'en-IN',
+      note: String(req.body?.note || '').trim(),
+      generateAudio: req.body?.generateAudio !== 'false' && req.body?.generateAudio !== false,
+      onProgress: (info) => sendEvent('progress', info),
     });
-    totalCost += generated.estimatedCostInr;
+    sendEvent('done', payload);
+    res.end();
+  } catch (err) {
+    sendEvent('error', { error: err?.message || 'Document AI analysis failed.' });
+    res.end();
+  }
+});
 
-    let tts = {
-      audioBase64: null,
-      mimeType: 'audio/wav',
-      estimatedCostInr: 0,
-      providerLabel: "Sarvam's latest TTS model",
-    };
+// Books Mode active-recall check (text OR 15s spoken recall answer via Saaras v4)
+app.post('/api/books/recall', audioUpload.single('audio'), async (req, res) => {
+  try {
+    const languageCode = req.body?.languageCode || 'en-IN';
+    const bookTitle = String(req.body?.bookTitle || '');
+    const recallQuestion = String(req.body?.recallQuestion || '');
+    let recapPoints = [];
+    try {
+      recapPoints = JSON.parse(req.body?.recapPoints || '[]');
+    } catch {
+      recapPoints = [];
+    }
+    let userAnswer = String(req.body?.answer || '').trim();
+    const trace = [];
+    let totalCost = 0;
 
-    if (generateAudio && generated.spokenScript) {
-      tts = await synthesizeSpeech({
-        text: generated.spokenScript,
-        languageCode: targetLang.code,
-        isBookRecap: true,
+    if (req.file) {
+      const tStt = Date.now();
+      const stt = await transcribeAudio({
+        buffer: req.file.buffer,
+        filename: req.file.originalname || 'recall.webm',
+        mimeType: req.file.mimetype || 'audio/webm',
+        languageCode: languageCode === 'auto' ? undefined : languageCode,
+        mode: 'codemix',
+        durationSec: Math.min(15, Number(req.body?.durationSec || 15)),
       });
-      totalCost += tts.estimatedCostInr;
+      userAnswer = stt.transcript;
+      totalCost += stt.estimatedCostInr;
+      trace.push({
+        service: 'Saaras v4',
+        step: 'Recall Audio STT',
+        latencyMs: Date.now() - tStt,
+        estimatedCostInr: stt.estimatedCostInr,
+        detail: `${stt.languageCode}`,
+      });
     }
 
-    const saved = saveSession({
-      inputType: 'book',
-      languageCode: targetLang.code,
-      detectedLanguage: docResult.languageCode,
-      transcript: docResult.extracted?.chapter_title || req.file.originalname || 'Book excerpt',
-      mode: 'books',
-      blockerType: diagnosis.blockerType,
-      shouldShrink: diagnosis.shouldShrink,
-      shrinkProbability: diagnosis.shrinkProbability,
-      blockerProbability: diagnosis.blockerProbability,
-      modeProbability: diagnosis.modeProbability,
-      frictionScore: diagnosis.frictionScore,
-      artifact: {
-        ...generated.artifact,
-        extracted: docResult.extracted,
-        pagesProcessed: docResult.pagesProcessed,
-      },
-      spokenScript: generated.spokenScript,
-      audioMime: tts.audioBase64 ? tts.mimeType : null,
-      hasAudio: Boolean(tts.audioBase64),
-      estimatedCostInr: Number(totalCost.toFixed(4)),
+    if (!userAnswer) {
+      throw new GuardrailError('Speak or type your recall answer first.', 400, 'EMPTY_RECALL');
+    }
+
+    const tLlm = Date.now();
+    const feedback = await checkBookRecall({
+      bookTitle,
+      recapPoints,
+      recallQuestion,
+      userAnswer,
+      languageCode,
+    });
+    totalCost += feedback.estimatedCostInr;
+    trace.push({
+      service: 'Sarvam 105B',
+      step: 'Recall Check',
+      latencyMs: Date.now() - tLlm,
+      estimatedCostInr: feedback.estimatedCostInr,
+      detail: `Score ${feedback.score}/100`,
     });
 
     res.json({
-      session: saved,
-      extracted: docResult.extracted,
-      pagesProcessed: docResult.pagesProcessed,
-      diagnosis,
-      artifact: saved.artifact,
-      spokenScript: generated.spokenScript,
-      audio: tts.audioBase64
-        ? {
-            base64: tts.audioBase64,
-            mimeType: tts.mimeType,
-            providerLabel: tts.providerLabel,
-          }
-        : null,
+      transcript: userAnswer,
+      feedback,
+      trace,
       estimatedCostInr: Number(totalCost.toFixed(4)),
       credits: getCreditSummary(),
     });
@@ -354,11 +652,14 @@ app.post('/api/tts', async (req, res) => {
   }
 });
 
-// Serve built PWA in production
+// Serve built PWA in production (SPA fallback for non-/api routes)
 const clientDist = path.resolve(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
-  app.get('/{*splat}', (_req, res) => {
+  app.get('/{*splat}', (req, res) => {
+    if (req.path.startsWith('/api/')) {
+      return res.status(404).json({ error: 'API route not found.' });
+    }
     res.sendFile(path.join(clientDist, 'index.html'));
   });
 }

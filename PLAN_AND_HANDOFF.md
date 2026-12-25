@@ -108,3 +108,34 @@ sarvam-winter-hackathon/
 * **Day 3 (Dec 27):** Polish monochrome PWA feel, offline shell/service worker, interactive Gym/Skill timers, Post copy-polish, credit telemetry UI, deploy live URL (**+10 pts**). Push Commit #3, **Checkpoint #3**, Posts.
 * **Day 4 (Dec 28):** Real-world dogfooding across all 4 modes + optional Telegram webhook stretch goal + bug fixes + 10-language QA pass + record demo video (**+10 pts**). Push Commit #4, **Checkpoint #4**, Posts.
 * **Day 5 (Dec 29):** Final README polish (**+5 pts**), Tally feedback form (**+10 pts**), submit **Shipped** update (**50 pts**), **Checkpoint #5**, final submission before Dec 30 12:00 AM IST.
+
+## 8. Phase 2: Building Stage Sprint (50-Point Project Score Rubric)
+Target rubric: **Does it work? (0-10)** · **Sarvam depth (0-10)** · **Usefulness (0-10)** · **Originality (0-10)** · **Polish (0-10)**.
+
+- [ ] **Task 1: Repo Hygiene & Cross-Browser Voice Pipeline**
+  - Untrack `client/tsconfig.tsbuildinfo` and add `*.tsbuildinfo` to `.gitignore`
+  - Cross-browser `MediaRecorder` MIME detection (Chrome, Firefox, Safari) + clean backend normalization in `saaras.js`
+  - Hard 30s recording cap with visual countdown ring
+  - Unlock browser audio playback on user tap/release + clear Play/Replay button on every card
+  - Graceful mic-denied handling that focuses text-input fallback
+- [ ] **Task 2: Judge-Proof 1-Tap Multilingual Demo Pills**
+  - 4 live sample rant chips under the orb (Gym `kn-IN` codemix, Post Hinglish, Skill English, Books `ta-IN` codemix) calling the real Sarvam pipeline
+- [ ] **Task 3: End-to-End Document AI + 10-Language Translate Verification**
+  - Books Mode PDF (max 3 pages) & image upload with live SSE step progress (`>=5s` polling)
+  - 60s spoken recap audio + 1 active-recall question + "Reveal key points" + 15s spoken recall check
+  - Live low-cost smoke test on a 1-page sample for Document AI
+  - Live low-cost smoke test on Translate (`en-IN` -> `kn-IN` and `hi-IN`) + all 10 Indian language codes verified
+- [ ] **Task 4: Real Execution Tool Upgrades (All 4 Artifacts)**
+  - Gym: interactive exercise checkboxes + Work/Rest `FocusTimer` + completion button
+  - Books: 60s audio player + active-recall question + "Check my recall" input/voice
+  - Skill: interactive 3-step micro-drill checklist + 10-min `FocusTimer`
+  - Post: X Post (`<=260` chars live counter) / LinkedIn toggle + 1-Tap Copy + direct "Post on X" intent link
+  - "Too Heavy? Shrink Again" button (calls `Sarvam 105B` to cut Gym/Skill/General down to a 2-minute starter)
+  - Zero-guilt "Moves Started Today" counter stored in SQLite
+- [ ] **Task 5: Collapsible "Inspect Sarvam Pipeline ->" Trace Drawer**
+  - Exact services fired, calibrated Prism probabilities, per-step latency (`ms`), and estimated credit cost (`Rs`)
+  - Strictly excludes any unreleased model ID or private URL; TTS always labeled `"Sarvam TTS"`
+- [ ] **Task 6: Verification & Commit Prep**
+  - `client` production build + `server` syntax/health checks + secret scan (zero keys/preview strings)
+  - Keep changes uncommitted until user tests in browser and chooses Day 1 vs Day 2 commit timing
+

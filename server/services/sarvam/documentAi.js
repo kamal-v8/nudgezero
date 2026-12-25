@@ -52,6 +52,7 @@ export async function extractBookExcerpt({
   mimeType = 'application/pdf',
   languageCode = 'en-IN',
   maxWaitMs = 90_000,
+  onProgress,
 }) {
   const estimatedPages = enforceDocPageCap(buffer, mimeType);
   const lang = resolveLanguage(languageCode);
@@ -62,6 +63,7 @@ export async function extractBookExcerpt({
   fs.writeFileSync(tmpPath, buffer);
 
   try {
+    onProgress?.({ stage: 'uploading', label: 'Uploading page to Sarvam Document AI' });
     const job = await withSarvamRetry(
       async () =>
         client.docAi.extract({
@@ -77,16 +79,24 @@ export async function extractBookExcerpt({
     const jobId = job.job_id;
     const deadline = Date.now() + maxWaitMs;
     let statusObj = null;
+    let pollCount = 0;
 
+    onProgress?.({ stage: 'extracting', label: 'Extracting text (Sarvam Document AI)' });
     while (Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, LIMITS.minPollIntervalMs));
+      pollCount += 1;
       statusObj = await withSarvamRetry(
         async () => client.docAi.getStatus(jobId),
         { label: 'doc-ai-status' }
       );
-      if (TERMINAL_STATES.has(String(statusObj.status || '').toLowerCase())) {
+      const st = String(statusObj.status || '').toLowerCase();
+      if (TERMINAL_STATES.has(st)) {
         break;
       }
+      onProgress?.({
+        stage: 'extracting',
+        label: `Extracting text (Sarvam Document AI, ${pollCount * 5}s)`,
+      });
     }
 
     const finalState = String(statusObj?.status || '').toLowerCase();

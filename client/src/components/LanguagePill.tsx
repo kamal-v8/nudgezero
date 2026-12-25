@@ -1,82 +1,97 @@
-import { useState } from 'react';
-import { ChevronDown, Globe } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import type { LanguageOption } from '../types';
 
 interface LanguagePillProps {
   languages: LanguageOption[];
   selected: string;
   onChange: (code: string) => void;
+  align?: 'left' | 'right';
 }
 
-export function LanguagePill({ languages, selected, onChange }: LanguagePillProps) {
+export function LanguagePill({
+  languages,
+  selected,
+  onChange,
+  align = 'right',
+}: LanguagePillProps) {
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const current =
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    if (open) window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const currentLabel =
     selected === 'auto'
-      ? { code: 'auto', label: 'Auto / Mix', nativeLabel: 'Auto', short: 'MIX' }
-      : languages.find((l) => l.code === selected) || {
-          code: 'en-IN',
-          label: 'English',
-          nativeLabel: 'English',
-          short: 'EN',
-        };
+      ? 'Auto'
+      : languages.find((l) => l.code === selected)?.label || 'English';
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3 py-1.5 text-xs font-medium text-zinc-200 transition hover:border-zinc-600 hover:bg-zinc-900"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className="flex min-h-11 items-center gap-1.5 rounded-full bg-[#141414] px-4 text-[13px] font-medium text-[#F4F4F5] transition hover:bg-[#1D1D1D]"
       >
-        <Globe className="h-3.5 w-3.5 text-zinc-400" />
-        <span>{current.short}</span>
-        <span className="hidden text-zinc-500 sm:inline">· {current.nativeLabel}</span>
-        <ChevronDown className="h-3 w-3 text-zinc-500" />
+        <span>{currentLabel}</span>
+        <ChevronDown className="h-4 w-4 text-[#8E8E93]" strokeWidth={1.6} />
       </button>
 
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-40 mt-2 max-h-80 w-56 overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl">
+          <div
+            role="listbox"
+            aria-label="Language"
+            className={`absolute z-40 mt-2 max-h-80 w-56 overflow-y-auto rounded-2xl bg-[#141414] p-1.5 ${
+              align === 'right' ? 'right-0' : 'left-0'
+            }`}
+          >
             <button
               type="button"
+              role="option"
+              aria-selected={selected === 'auto'}
               onClick={() => {
                 onChange('auto');
                 setOpen(false);
               }}
-              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
+              className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px] font-normal transition ${
                 selected === 'auto'
-                  ? 'bg-zinc-100 font-semibold text-zinc-950'
-                  : 'text-zinc-300 hover:bg-zinc-900'
+                  ? 'bg-[#1D1D1D] text-[#F4F4F5]'
+                  : 'text-[#8E8E93] hover:bg-[#1D1D1D] hover:text-[#F4F4F5]'
               }`}
             >
-              <span>Auto / Code-Mix</span>
-              <span className="font-mono text-[10px] opacity-70">MIX</span>
+              <span>Auto</span>
+              {selected === 'auto' && <Check className="h-4 w-4 text-[#F4F4F5]" strokeWidth={1.6} />}
             </button>
-            <div className="my-1 border-t border-zinc-900" />
+            <div className="my-1 h-px bg-[#222222]" />
             {languages.map((lang) => {
               const active = selected === lang.code;
               return (
                 <button
                   key={lang.code}
                   type="button"
+                  role="option"
+                  aria-selected={active}
                   onClick={() => {
                     onChange(lang.code);
                     setOpen(false);
                   }}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
+                  className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px] font-normal transition ${
                     active
-                      ? 'bg-zinc-100 font-semibold text-zinc-950'
-                      : 'text-zinc-300 hover:bg-zinc-900'
+                      ? 'bg-[#1D1D1D] text-[#F4F4F5]'
+                      : 'text-[#8E8E93] hover:bg-[#1D1D1D] hover:text-[#F4F4F5]'
                   }`}
                 >
-                  <div>
-                    <div>{lang.nativeLabel}</div>
-                    <div className={`text-[10px] ${active ? 'text-zinc-600' : 'text-zinc-500'}`}>
-                      {lang.label}
-                    </div>
-                  </div>
-                  <span className="font-mono text-[10px] opacity-60">{lang.short}</span>
+                  <span>{lang.label}</span>
+                  <span className="text-[13px] text-[#8E8E93]">{lang.nativeLabel}</span>
                 </button>
               );
             })}

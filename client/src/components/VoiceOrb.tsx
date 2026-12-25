@@ -6,7 +6,23 @@ interface VoiceOrbProps {
   disabled?: boolean;
   isProcessing?: boolean;
   onAudioReady: (blob: Blob, durationSec: number) => void;
+  onUserGesture?: () => void;
   onError: (msg: string) => void;
+  onMicDenied?: () => void;
+}
+
+function pickSupportedMimeType(): string {
+  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) {
+    return '';
+  }
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+    'audio/ogg',
+  ];
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type)) || '';
 }
 
 export function VoiceOrb({
@@ -14,7 +30,9 @@ export function VoiceOrb({
   disabled = false,
   isProcessing = false,
   onAudioReady,
+  onUserGesture,
   onError,
+  onMicDenied,
 }: VoiceOrbProps) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -32,7 +50,7 @@ export function VoiceOrb({
     try {
       if ('vibrate' in navigator) navigator.vibrate(ms);
     } catch {
-      // Haptics optional
+      // Optional haptics
     }
   }
 
@@ -61,16 +79,19 @@ export function VoiceOrb({
 
   async function startRecording() {
     if (disabled || isProcessing || recording) return;
+    onUserGesture?.();
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      onError('Voice capture is unavailable in this browser. Type below instead.');
+      onMicDenied?.();
+      return;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
 
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : MediaRecorder.isTypeSupported('audio/mp4')
-        ? 'audio/mp4'
-        : '';
-
+      const mimeType = pickSupportedMimeType();
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       chunksRef.current = [];
       mediaRecorderRef.current = recorder;
@@ -81,7 +102,7 @@ export function VoiceOrb({
 
       recorder.onstop = () => {
         const durationSec = Math.max(0.5, (Date.now() - startedAtRef.current) / 1000);
-        const type = recorder.mimeType || 'audio/webm';
+        const type = recorder.mimeType || mimeType || 'audio/webm';
         const blob = new Blob(chunksRef.current, { type });
         cleanupAudio();
         setRecording(false);
@@ -92,22 +113,25 @@ export function VoiceOrb({
         }
       };
 
-      // Live Web Audio amplitude ring
-      const ctx = new AudioContext();
-      audioCtxRef.current = ctx;
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 128;
-      source.connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
+      try {
+        const ctx = new AudioContext();
+        audioCtxRef.current = ctx;
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 128;
+        source.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
 
-      const tickWave = () => {
-        analyser.getByteFrequencyData(data);
-        const avg = data.reduce((sum, v) => sum + v, 0) / data.length;
-        setLevel(Math.min(1, avg / 95));
-        rafRef.current = requestAnimationFrame(tickWave);
-      };
-      tickWave();
+        const tickWave = () => {
+          analyser.getByteFrequencyData(data);
+          const avg = data.reduce((sum, v) => sum + v, 0) / data.length;
+          setLevel(Math.min(1, avg / 95));
+          rafRef.current = requestAnimationFrame(tickWave);
+        };
+        tickWave();
+      } catch {
+        // Continue recording cleanly without amplitude ring
+      }
 
       startedAtRef.current = Date.now();
       setRecording(true);
@@ -125,34 +149,35 @@ export function VoiceOrb({
     } catch {
       cleanupAudio();
       setRecording(false);
-      onError('Microphone permission denied or unavailable. You can type your rant below instead.');
+      onError('Microphone access was denied. Type below instead.');
+      onMicDenied?.();
     }
   }
 
   function stopRecording() {
+    onUserGesture?.();
     if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
       mediaRecorderRef.current.stop();
     }
   }
 
+  const remainingSec = Math.max(0, Math.ceil(maxSeconds - elapsed));
   const progress = Math.min(1, elapsed / maxSeconds);
   const ringRadius = 70;
   const circumference = 2 * Math.PI * ringRadius;
   const dashOffset = circumference * (1 - progress);
-  const pulseScale = recording ? 1 + level * 0.14 : 1;
 
   return (
     <div className="flex flex-col items-center justify-center py-4">
-      <div className="relative flex h-44 w-44 items-center justify-center">
-        {/* Progress ring (30s Saaras v4 REST cap) */}
+      <div className="relative flex h-40 w-40 items-center justify-center">
         <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 160 160">
           <circle
             cx="80"
             cy="80"
             r={ringRadius}
             fill="none"
-            stroke="rgb(39 39 42)"
-            strokeWidth="3"
+            stroke="#1D1D1D"
+            strokeWidth="2"
           />
           {recording && (
             <circle
@@ -160,8 +185,8 @@ export function VoiceOrb({
               cy="80"
               r={ringRadius}
               fill="none"
-              stroke="rgb(250 250 250)"
-              strokeWidth="3.5"
+              stroke="#F4F4F5"
+              strokeWidth="2.5"
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={dashOffset}
@@ -170,11 +195,10 @@ export function VoiceOrb({
           )}
         </svg>
 
-        {/* Tactile breathing halo */}
         {recording && (
           <div
-            className="absolute h-28 w-28 rounded-full border border-zinc-500/50 transition-transform duration-75"
-            style={{ transform: `scale(${1.05 + level * 0.35})` }}
+            className="absolute h-28 w-28 rounded-full bg-[#1D1D1D] transition-transform duration-75"
+            style={{ transform: `scale(${1 + level * 0.25})` }}
           />
         )}
 
@@ -182,41 +206,34 @@ export function VoiceOrb({
           type="button"
           onClick={recording ? stopRecording : startRecording}
           disabled={disabled || isProcessing}
-          aria-label={recording ? 'Stop recording' : 'Tap to speak'}
-          className={`relative z-10 flex h-28 w-28 flex-col items-center justify-center rounded-full transition-all duration-150 select-none ${
+          aria-label={recording ? 'Stop recording' : 'Start speaking'}
+          className={`relative z-10 flex h-24 w-24 items-center justify-center rounded-full transition duration-150 select-none ${
             isProcessing
-              ? 'cursor-wait border border-zinc-700 bg-zinc-900 text-zinc-400'
+              ? 'cursor-wait bg-[#141414] text-[#8E8E93]'
               : recording
-              ? 'bg-zinc-50 text-zinc-950 shadow-[0_0_40px_rgba(255,255,255,0.22)]'
-              : 'border border-zinc-700 bg-zinc-900 text-zinc-50 hover:border-zinc-400 hover:bg-zinc-800 active:scale-95'
+              ? 'bg-[#F4F4F5] text-[#0A0A0A]'
+              : 'bg-[#141414] text-[#F4F4F5] hover:bg-[#1D1D1D]'
           }`}
-          style={{ transform: `scale(${pulseScale})` }}
         >
           {isProcessing ? (
-            <Loader2 className="h-8 w-8 animate-spin" />
+            <Loader2 className="h-7 w-7 animate-spin" strokeWidth={1.6} />
           ) : recording ? (
-            <Square className="h-7 w-7 fill-current" />
+            <Square className="h-6 w-6 fill-current" strokeWidth={1.6} />
           ) : (
-            <Mic className="h-8 w-8" />
+            <Mic className="h-7 w-7" strokeWidth={1.6} />
           )}
         </button>
       </div>
 
-      <div className="mt-2 text-center">
+      <p className="mt-3 text-[13px] font-normal text-[#8E8E93]">
         {isProcessing ? (
-          <p className="font-mono text-xs tracking-wide text-zinc-400">
-            LISTENING → DIAGNOSING → BUILDING
-          </p>
+          'Building your next move'
         ) : recording ? (
-          <p className="font-mono text-xs text-zinc-200">
-            {elapsed.toFixed(1)}s / {maxSeconds}s · tap to execute
-          </p>
+          <span className="font-mono text-[#F4F4F5]">{`00:${String(remainingSec).padStart(2, '0')} left`}</span>
         ) : (
-          <p className="text-xs text-zinc-500">
-            Tap & rant what you&apos;re avoiding <span className="text-zinc-600">(max {maxSeconds}s)</span>
-          </p>
+          'Tap to speak'
         )}
-      </div>
+      </p>
     </div>
   );
 }

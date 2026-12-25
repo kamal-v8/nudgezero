@@ -1,8 +1,11 @@
 {
   "name": "nudgezero",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "NudgeZero — Voice-first anti-procrastination execution agent powered by Sarvam AI",
+  "description": "NudgeZero: voice-first anti-procrastination execution agent powered by Sarvam AI",
+  "engines": {
+    "node": ">=22.14.0"
+  },
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
     "dev:server": "npm --prefix server run dev",

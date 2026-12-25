@@ -1,45 +1,75 @@
 # NudgeZero
 
-> **Stop procrastinating in 10 seconds.** A minimalist, monochrome, mobile-first voice PWA that turns a messy 15-second voice rant (in English or any of **10 Indian languages**) into a real psychological blocker diagnosis, a spoken nudge, and an executable artifact.
+Turn what you are putting off into one small, doable move in under 10 seconds.
+Built solo for the **Sarvam AI Year-End Hackathon** (Resolution 05: Stop Procrastinating).
 
-Built solo for the **Sarvam AI Year-End Hackathon (Resolution 05 — Stop Procrastinating)**.
-
----
-
-## Why NudgeZero?
-
-Procrastination is rarely laziness — in mood-regulation psychology (Pychyl & Sirois), people stall because starting triggers **ambiguity**, **activation dread**, **perfectionism**, or **delayed reward**.
-
-Instead of guilt-inducing streak trackers, NudgeZero removes friction immediately:
-1. **Tap & rant** for up to 30 seconds (or type).
-2. **Diagnose** *why* you're stalling with real calibrated probabilities from **Sarvam Prism**.
-3. **Execute** right now — hear a short voice nudge in your language and get an immediately usable artifact:
-   - **Gym / Movement** → 15-min Minimum Viable Workout + rest timer
-   - **Books / Reading** → Upload up to 3 pages/PDF (Document AI) → 60-second spoken recap + 1 active-recall question
-   - **Skill / Coding** → 10-min micro-drill with 3 checkable steps + focus timer
-   - **Post Online** → Crisp X / LinkedIn draft from your raw voice rant + one-tap Copy
+| Link | Status |
+| :--- | :--- |
+| Live App | *Deploying on Render (Dec 26)* |
+| Demo Video | *Recording on Dec 28* |
+| Track | Resolution 05: Stop Procrastinating |
+| Sarvam APIs | **6 distinct products** wired end-to-end |
+| Languages | **10 Indian languages** + English and code-mix |
 
 ---
 
-## Sarvam AI Stack (6 Distinct Products)
+## Screenshots
 
-Each product lives in its own isolated module under `server/services/sarvam/`:
+| Speak (Capture) | Move (Execution) | Mobile PWA |
+| :---: | :---: | :---: |
+| ![Speak View](docs/screenshots/speak.png) | ![Move View](docs/screenshots/move.png) | ![Mobile View](docs/screenshots/mobile.png) |
 
-| Step | Product | Module | Purpose |
-| :--- | :--- | :--- | :--- |
-| 1. Hear | **Saaras v4** (`saaras:v4`) | `server/services/sarvam/saaras.js` | Voice rant STT (`codemix` mode, 30s REST cap, 10 Indian langs) |
-| 2. Diagnose | **Sarvam Prism** (`sarvam-prism`) | `server/services/sarvam/prism.js` | Batched probabilistic classification (`blocker_type`, `mode`, `should_shrink`, `friction_score`) |
-| 3. Execute | **Sarvam 105B** (`sarvam-105b`) | `server/services/sarvam/llm105b.js` | Strict JSON executable artifact + native-script spoken nudge |
-| 4. Speak | **Sarvam's latest TTS model** | `server/services/sarvam/tts.js` | Env-configured TTS (`SARVAM_TTS_MODEL`, public default `bulbul:v4-flash`) |
-| 5. Localize | **Mayura / Sarvam Translate** | `server/services/sarvam/translate.js` | Language ID (`/text-lid`) + on-demand translation across 10 Indian languages |
-| 6. Read | **Document AI** (Sarvam Vision) | `server/services/sarvam/documentAi.js` | Books Mode schema extraction (PDF/image, hard-capped at 3 pages) |
+---
+
+## How It Works
+
+Procrastination is rarely laziness. In mood-regulation psychology (Pychyl and Sirois), people stall because starting triggers ambiguity, activation dread, perfectionism, or delayed reward.
+
+NudgeZero replaces guilt-inducing streak trackers with a calm, voice-first loop across four everyday goals (**Gym**, **Books**, **Skill**, **Post**):
+
+1. Speak or type what you are avoiding in English or any of 10 Indian languages.
+2. NudgeZero detects the language, normalizes Indic text for accurate classification, and diagnoses the real blocker with calibrated probabilities.
+3. You get one calm spoken nudge and an immediately usable tool: a workout checklist and timer, a 60-second book recap with active recall, a 10-minute micro-drill, or a ready-to-copy X and LinkedIn post.
+4. Still feels too heavy? Tap **Make it smaller** to cut the task down to a 2-minute starter.
+
+---
+
+## Architecture and 6-API Sarvam Pipeline
+
+```mermaid
+flowchart LR
+    U["User (Voice / Text / PDF)"] --> S["Saaras v4 (STT)"]
+    U --> D["Document AI (Books PDF/IMG)"]
+    U --> L["Mayura LID (/text-lid)"]
+    S --> L
+    L --> T["Sarvam Translate (Indic to EN)"]
+    T --> P["Sarvam Prism (Blocker + Shrink)"]
+    D --> P
+    P --> G["Sarvam 105B (Action Card + Script)"]
+    G --> V["Sarvam TTS (Spoken Nudge)"]
+    G --> O["Move View (Checklist / Timer / Draft)"]
+    V --> O
+```
+
+### Sarvam Products Deep Dive
+
+| Product | Module | Responsibility | Observed Latency | Est. Cost |
+| :--- | :--- | :--- | :--- | :--- |
+| **Saaras v4** | `server/services/sarvam/saaras.js` | Voice codemix transcription (30s REST cap, cross-browser MIME normalization) | 700 to 1,000 ms | Rs 0.49 / min |
+| **Mayura / Sarvam Translate** | `server/services/sarvam/translate.js` | Runs inside `/api/nudge`: language ID (`/text-lid`) + Indic-to-English normalization before Prism + on-demand 10-language translation (`mode: formal`) | 799 to 1,256 ms | Rs 2 / 1K chars (LID Rs 0.35 / 1K) |
+| **Sarvam Prism** | `server/services/sarvam/prism.js` | Single batched call returning `blocker_type`, `mode`, `should_shrink`, and `friction_score` probabilities | 140 to 182 ms | Rs 4 / 1M in, Rs 0 out |
+| **Sarvam 105B** | `server/services/sarvam/llm105b.js` | Strict JSON artifact generation, 2-minute shrink, and active-recall evaluation (`reasoning_effort: null` prevents empty content) | 594 to 699 ms | Rs 10 in / Rs 25 out per 1M |
+| **Document AI** | `server/services/sarvam/documentAi.js` | Books Mode structured extraction (3-page cap, >=5s polling, SSE live progress) | 5 to 15 s (async) | Rs 1 / page (basic) |
+| **Sarvam TTS** | `server/services/sarvam/tts.js` | Env-configured voice synthesis (`SARVAM_TTS_MODEL`, public fallback `bulbul:v4-flash`) | 400 to 900 ms | Rs 2 / 1K chars |
+
+A full text-to-action run costs roughly **Rs 0.06** without audio or **Rs 0.24** with spoken audio. Across 27 live test calls during development, total estimated spend stayed around **Rs 2.19 / 1,000 credits**.
 
 ---
 
 ## 10 Indian Languages Supported End-to-End
 
 | # | Language | Code | Native Script |
-|---|---|---|---|
+| :---: | :--- | :--- | :--- |
 | 1 | Hindi | `hi-IN` | हिन्दी |
 | 2 | Kannada | `kn-IN` | ಕನ್ನಡ |
 | 3 | Tamil | `ta-IN` | தமிழ் |
@@ -51,71 +81,50 @@ Each product lives in its own isolated module under `server/services/sarvam/`:
 | 9 | Punjabi | `pa-IN` | ਪੰਜਾਬੀ |
 | 10 | Odia | `od-IN` | ଓଡ଼ିଆ |
 
-*(English `en-IN` and `Auto / Code-Mix` are also supported.)*
+English (`en-IN`) and `Auto / Code-Mix` are also supported.
 
 ---
 
-## Quick Start
+## Credit Guardrails and Reliability
 
-### Prerequisites
-- Node.js **22+** (uses built-in `node:sqlite`; tested on Node 26)
-- A Sarvam AI API key from [Indus](https://indus.sarvam.ai/key-management)
+Implemented in `server/middleware/guardrails.js` and tracked locally in `credit_events`:
 
-### Setup
+- Audio recording and upload capped at **30 seconds** (matches Saaras v4 REST limit).
+- TTS synthesis capped at **500 characters** (1,200 characters for book recaps).
+- Document AI capped at **3 pages** per upload with **>= 5 second** polling.
+- HTTP `402` (exhausted credits) stops immediately with zero retries.
+- HTTP `429` / `502` / `503` retry with exponential backoff (max 2 retries).
+- Storage uses built-in `node:sqlite` on Node 22.14+ and gracefully falls back to an atomic local JSON store if SQLite is unavailable on the host runtime.
+
+---
+
+## Local Setup (3 Steps)
+
 ```bash
-# 1. Install dependencies
+# 1. Install server and client dependencies
 npm run install:all
 
-# 2. Configure environment
+# 2. Add your Sarvam API key
 cp .env.example .env
-# Add your SARVAM_API_KEY in .env
 
-# 3. Run backend (port 3001) and frontend (port 5173) in two terminals
-npm run dev:server
-npm run dev:client
+# 3. Build and run (single server on port 3001)
+npm run build && npm start
 ```
 
-For production build & single-server hosting:
-```bash
-npm run build
-npm start
-```
+For hot-reload development, run `npm run dev:server` (port `3001`) and `npm run dev:client` (port `5173`) in two terminals.
 
 ---
 
-## Credit & Reliability Guardrails
+## Deploy on Render (Free Tier)
 
-Built into `server/middleware/guardrails.js` and tracked in SQLite (`credit_events`):
-- **Audio cap:** 30s (matches Saaras v4 REST limit)
-- **TTS cap:** 500 chars standard / 1,200 chars book recap
-- **Document AI cap:** 3 pages per upload; polling interval >= 5s
-- **Error handling:** HTTP `402` stops immediately (zero retries); `429`/`503` retry with exponential backoff (max 2 retries)
-- **Live telemetry:** Click the `₹` pill in the top bar to inspect estimated credit usage by Sarvam product
+This repo ships with [render.yaml](render.yaml) so one Node web service serves both the built PWA (`client/dist`) and `/api/*`:
 
----
-
-## Project Structure
-
-```text
-sarvam-winter-hackathon/
-├── client/                  # React + Vite + Tailwind monochrome mobile-first PWA
-│   ├── public/              # manifest.json, sw.js, icon.svg
-│   └── src/
-│       ├── components/      # LanguagePill, VoiceOrb, PrismDiagnosisBadge, ActionArtifactCard, FocusTimer, BookPageUploader
-│       └── App.tsx
-├── server/                  # Node.js + Express + built-in node:sqlite
-│   ├── config/languages.js  # 10 Indian languages + en-IN persona mapping
-│   ├── middleware/guardrails.js
-│   ├── db.js
-│   ├── index.js
-│   └── services/sarvam/     # saaras.js, prism.js, llm105b.js, tts.js, translate.js, documentAi.js
-├── .env.example
-└── PLAN_AND_HANDOFF.md
-```
+1. Create a **New Web Service** on Render and connect this GitHub repo.
+2. Render auto-reads `render.yaml` (`npm run install:all && npm run build`, `npm start`, `NODE_VERSION=22.14.0`).
+3. Add `SARVAM_API_KEY` (and optional private `SARVAM_TTS_MODEL` / `SARVAM_TTS_BASE_URL`) in the Render Environment dashboard.
 
 ---
 
-## Links
-- **Live Demo:** *TBD (Day 3 deploy)*
-- **Demo Video:** *TBD (Day 4)*
-- **License:** MIT
+## License
+
+MIT

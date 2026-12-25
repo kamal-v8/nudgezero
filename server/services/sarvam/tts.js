@@ -1,9 +1,9 @@
-// Sarvam Product 4: Env-Configured Text-to-Speech (Bulbul / latest preview TTS)
+// Sarvam Product 4: Env-Configured Text-to-Speech
 // CONFIDENTIALITY RULE:
 // - Model ID and optional base URL are read strictly from `.env`.
 // - Never log, print, or expose `SARVAM_TTS_MODEL` or `SARVAM_TTS_BASE_URL` in
 //   responses, error messages, or UI payloads.
-// - Always return the safe public label "Sarvam's latest TTS model".
+// - Always return the safe public label "Sarvam TTS".
 
 import { resolveLanguage } from '../../config/languages.js';
 import { recordCreditEvent } from '../../db.js';
@@ -13,7 +13,7 @@ import {
   withSarvamRetry,
 } from '../../middleware/guardrails.js';
 
-const PUBLIC_TTS_LABEL = "Sarvam's latest TTS model";
+export const PUBLIC_TTS_LABEL = 'Sarvam TTS';
 const DEFAULT_PUBLIC_MODEL = 'bulbul:v4-flash';
 const DEFAULT_TTS_URL = 'https://api.sarvam.ai/text-to-speech';
 const COST_PER_1K_CHARS_INR = 2.0;
@@ -73,13 +73,13 @@ export async function synthesizeSpeech({
 
       if (!res.ok) {
         // Deliberately omit endpoint URL and model ID from error message.
-        const err = new Error(`TTS synthesis failed (HTTP ${res.status}).`);
+        const err = new Error(`Sarvam TTS synthesis failed (HTTP ${res.status}).`);
         err.statusCode = res.status;
         throw err;
       }
       return res.json();
     },
-    { label: 'tts' }
+    { label: 'sarvam-tts' }
   );
 
   const audioBase64 = Array.isArray(data.audios) ? data.audios[0] || null : null;
@@ -87,7 +87,7 @@ export async function synthesizeSpeech({
   const estimatedCostInr = Number(((chars / 1000) * COST_PER_1K_CHARS_INR).toFixed(4));
 
   recordCreditEvent({
-    service: 'tts',
+    service: 'sarvam-tts',
     units: chars,
     unitType: 'chars',
     estimatedCostInr,

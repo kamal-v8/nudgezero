@@ -49,8 +49,8 @@ export async function diagnoseProcrastination(transcript) {
             type: 'choice',
             instructions: 'Which execution mode best fits the task the user wants to get done (ignore passive distractions like scrolling)?',
             criteria: {
-              gym: 'User wants to do a workout, hit the gym, exercise, walk, run, stretch, or do physical fitness',
-              books: 'User wants to read a book, chapter, article, summarize notes, or remember what they read',
+              gym: 'User explicitly wants to work out, hit the gym, exercise, walk, run, stretch, lift weights, or do physical fitness',
+              books: 'User wants to read a book, chapter, page, novel, article, summarize reading notes, or remember what they read',
               skill: 'User wants to learn a skill, code, study, practice, debug, or build a project',
               post: 'User wants to write, draft, or publish a social media post, tweet, LinkedIn post, or blog article (NOT passively scrolling)',
               other: 'General everyday chore, email, errand, or unclear task outside the four modes',
