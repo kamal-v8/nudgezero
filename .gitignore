@@ -1,0 +1,37 @@
+# Secrets & local config
+.env
+.env.local
+.env.*.local
+
+# Databases & telemetry
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+server/data/
+
+# Dependencies & build output
+node_modules/
+client/node_modules/
+server/node_modules/
+dist/
+client/dist/
+build/
+
+# Local uploads & temporary audio
+uploads/
+server/uploads/
+*.wav
+*.mp3
+*.webm
+*.m4a
+
+# Personal screenshots / agent skill cache
+sarvam-hackathon-rank.png
+.agents/
+
+# OS / Editor
+.DS_Store
+.vscode/
+.idea/
+*.log
