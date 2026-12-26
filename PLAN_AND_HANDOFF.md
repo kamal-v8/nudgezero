@@ -111,6 +111,8 @@ sarvam-winter-hackathon/
 
 ## 8. Phase 2: Building Stage Sprint (50-Point Project Score Rubric)
 Target rubric: **Does it work? (0-10)** · **Sarvam depth (0-10)** · **Usefulness (0-10)** · **Originality (0-10)** · **Polish (0-10)**.
+* **Hosting (Updated Day 2):** Deployed on **Railway** (`https://nudgezero-production.up.railway.app`) via `railway.json` (single Node service serving `client/dist` + `/api/*`).
+* **Social Sharing (Updated Day 2):** **Bluesky**, X, and LinkedIn (up to 5 posts/day on the hackathon wall).
 
 - [ ] **Task 1: Repo Hygiene & Cross-Browser Voice Pipeline**
   - Untrack `client/tsconfig.tsbuildinfo` and add `*.tsbuildinfo` to `.gitignore`

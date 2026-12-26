@@ -5,7 +5,7 @@ Built solo for the **Sarvam AI Year-End Hackathon** (Resolution 05: Stop Procras
 
 | Link | Status |
 | :--- | :--- |
-| Live App | *Deploying on Render (Dec 26)* |
+| Live App | https://nudgezero-production.up.railway.app |
 | Demo Video | *Recording on Dec 28* |
 | Track | Resolution 05: Stop Procrastinating |
 | Sarvam APIs | **6 distinct products** wired end-to-end |
@@ -15,9 +15,13 @@ Built solo for the **Sarvam AI Year-End Hackathon** (Resolution 05: Stop Procras
 
 ## Screenshots
 
-| Speak (Capture) | Move (Execution) | Mobile PWA |
-| :---: | :---: | :---: |
-| ![Speak View](docs/screenshots/speak.png) | ![Move View](docs/screenshots/move.png) | ![Mobile View](docs/screenshots/mobile.png) |
+| Speak (Idle) | Speak (Recording) |
+| :---: | :---: |
+| ![Speak View](docs/screenshots/speak.png) | ![Recording View](docs/screenshots/recording.png) |
+
+| Move (Execution) | Settings (Engine & Credits) |
+| :---: | :---: |
+| ![Move View](docs/screenshots/move.png) | ![Settings View](docs/screenshots/settings.png) |
 
 ---
 
@@ -115,13 +119,16 @@ For hot-reload development, run `npm run dev:server` (port `3001`) and `npm run 
 
 ---
 
-## Deploy on Render (Free Tier)
+## Deploy on Railway
 
-This repo ships with [render.yaml](render.yaml) so one Node web service serves both the built PWA (`client/dist`) and `/api/*`:
+This repo ships with [railway.json](railway.json) so one Node service serves both the built PWA (`client/dist`) and `/api/*` with zero CORS configuration:
 
-1. Create a **New Web Service** on Render and connect this GitHub repo.
-2. Render auto-reads `render.yaml` (`npm run install:all && npm run build`, `npm start`, `NODE_VERSION=22.14.0`).
-3. Add `SARVAM_API_KEY` (and optional private `SARVAM_TTS_MODEL` / `SARVAM_TTS_BASE_URL`) in the Render Environment dashboard.
+1. Create a **New Project** on Railway and connect `kamal-v8/nudgezero` (`main` branch).
+2. Railway automatically reads `railway.json` (`npm run install:all && npm run build`, `npm start`, healthcheck `/api/health`).
+3. Set `SARVAM_API_KEY`, `NODE_ENV=production`, and optional private `SARVAM_TTS_MODEL` / `SARVAM_TTS_BASE_URL` in Railway service variables.
+4. Generate a public domain (`*.up.railway.app`).
+
+Live deployment: https://nudgezero-production.up.railway.app
 
 ---
 
