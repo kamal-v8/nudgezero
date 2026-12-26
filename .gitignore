@@ -26,6 +26,9 @@ server/uploads/
 *.webm
 *.m4a
 
+# Railway local config
+.railway/
+
 # Personal screenshots / agent skill cache
 sarvam-hackathon-rank.png
 .agents/

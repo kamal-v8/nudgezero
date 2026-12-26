@@ -664,6 +664,6 @@ if (fs.existsSync(clientDist)) {
   });
 }
 
-app.listen(PORT, () => {
-  console.log(`NudgeZero server listening on http://localhost:${PORT}`);
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`NudgeZero server listening on http://0.0.0.0:${PORT}`);
 });
