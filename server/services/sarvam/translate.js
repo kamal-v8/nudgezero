@@ -67,6 +67,33 @@ export async function translateText({
   }
 
   const target = resolveLanguage(targetLanguageCode);
+  let resolvedSource = sourceLanguageCode;
+  let lidCost = 0;
+
+  // sarvam-translate:v1 rejects source_language_code: "auto" (HTTP 400); resolve via LID first.
+  if (!resolvedSource || resolvedSource === 'auto') {
+    try {
+      const lid = await identifyLanguage(input);
+      resolvedSource = lid.languageCode || 'en-IN';
+      lidCost = lid.estimatedCostInr || 0;
+    } catch {
+      resolvedSource = 'en-IN';
+    }
+  }
+
+  const source = resolveLanguage(resolvedSource);
+
+  // Skip API call if text is already in the target language.
+  if (source.code === target.code) {
+    return {
+      translatedText: input,
+      sourceLanguageCode: source.code,
+      targetLanguageCode: target.code,
+      estimatedCostInr: lidCost,
+      skipped: true,
+    };
+  }
+
   const apiKey = requireApiKey();
 
   const data = await withSarvamRetry(
@@ -79,7 +106,7 @@ export async function translateText({
         },
         body: JSON.stringify({
           input,
-          source_language_code: sourceLanguageCode === 'auto' ? 'auto' : resolveLanguage(sourceLanguageCode).code,
+          source_language_code: source.code,
           target_language_code: target.code,
           model: 'sarvam-translate:v1',
           mode,
@@ -98,18 +125,19 @@ export async function translateText({
     { label: 'translate' }
   );
 
-  const estimatedCostInr = Number(((input.length / 1000) * TRANSLATE_COST_PER_1K).toFixed(4));
+  const translateCost = Number(((input.length / 1000) * TRANSLATE_COST_PER_1K).toFixed(4));
+  const estimatedCostInr = Number((lidCost + translateCost).toFixed(4));
   recordCreditEvent({
     service: 'translate',
     units: input.length,
     unitType: 'chars',
-    estimatedCostInr,
-    note: `Translate -> ${target.code}`,
+    estimatedCostInr: translateCost,
+    note: `Translate ${source.code} -> ${target.code}`,
   });
 
   return {
     translatedText: data.translated_text || input,
-    sourceLanguageCode: data.source_language_code || sourceLanguageCode,
+    sourceLanguageCode: data.source_language_code || source.code,
     targetLanguageCode: target.code,
     estimatedCostInr,
   };

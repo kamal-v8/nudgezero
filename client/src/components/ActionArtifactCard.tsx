@@ -74,6 +74,8 @@ export function ActionArtifactCard({
   const [editableLi, setEditableLi] = useState('');
   const [translateOpen, setTranslateOpen] = useState(false);
   const [translatedText, setTranslatedText] = useState<string | null>(null);
+  const [translatedLang, setTranslatedLang] = useState<string | null>(null);
+  const [translateError, setTranslateError] = useState<string | null>(null);
   const [translating, setTranslating] = useState(false);
   const [shrinking, setShrinking] = useState(false);
   const [traceOpen, setTraceOpen] = useState(false);
@@ -91,6 +93,8 @@ export function ActionArtifactCard({
     setShowHint(false);
     setShowKeyPoints(false);
     setTranslatedText(null);
+    setTranslatedLang(null);
+    setTranslateError(null);
     setTranslateOpen(false);
     setCopied(false);
     setPostTab('x');
@@ -134,13 +138,20 @@ export function ActionArtifactCard({
 
   async function handlePickTranslate(targetCode: string) {
     setTranslateOpen(false);
+    setTranslateError(null);
     const activePost = postTab === 'linkedin' ? editableLi : editableX;
     const sourceText = activePost || spokenScript || artifact.firstPhysicalAction || artifact.title;
     if (!sourceText) return;
+    const label = languages.find((l) => l.code === targetCode)?.label || targetCode;
     setTranslating(true);
     try {
       const result = await onTranslate(targetCode, sourceText);
       setTranslatedText(result);
+      setTranslatedLang(label);
+    } catch (err) {
+      setTranslatedText(null);
+      setTranslatedLang(null);
+      setTranslateError(err instanceof Error ? err.message : 'Translation failed. Please try again.');
     } finally {
       setTranslating(false);
     }
@@ -613,6 +624,43 @@ export function ActionArtifactCard({
         />
       )}
 
+      {translateError && (
+        <div
+          role="alert"
+          className="px-4 py-3 text-[13px]"
+          style={{
+            background: 'var(--nz-accent-soft)',
+            color: 'var(--nz-accent-text)',
+            borderRadius: 'var(--nz-radius)',
+            border: '1px solid var(--nz-accent)',
+          }}
+        >
+          {translateError}
+        </div>
+      )}
+
+      {translatedText && (
+        <div className="nz-surface space-y-1.5 p-4" style={{ color: 'var(--nz-ink)' }}>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[12px] font-medium" style={{ color: 'var(--nz-accent-text)' }}>
+              {translatedLang ? `Translated to ${translatedLang}` : 'Translation'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setTranslatedText(null);
+                setTranslatedLang(null);
+              }}
+              className="text-[12px] transition hover:opacity-80"
+              style={{ color: 'var(--nz-ink-muted)' }}
+            >
+              Clear
+            </button>
+          </div>
+          <p className="text-[15px] leading-[1.55]">{translatedText}</p>
+        </div>
+      )}
+
       {/* Bottom Action Dock */}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         {canShrinkAgain && (
@@ -679,12 +727,6 @@ export function ActionArtifactCard({
           {completed ? 'Completed' : 'Mark done'}
         </button>
       </div>
-
-      {translatedText && (
-        <div className="nz-surface p-4 text-[15px] leading-[1.55] animate-rise" style={{ color: 'var(--nz-ink)' }}>
-          {translatedText}
-        </div>
-      )}
 
       <PipelineTraceDrawer
         open={traceOpen}

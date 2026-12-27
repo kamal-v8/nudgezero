@@ -43,7 +43,7 @@
 
 ### 5. Deliverables & Quality
 - [x] **Live Link (+10 pts):** `https://nudgezero-production.up.railway.app` (submitted Dec 26, pending review)
-- [ ] **Demo Video (+10 pts):** Record on Day 4 (Dec 28)
+- [x] **Demo Video (+10 pts):** https://youtu.be/coOXJLTJc7k (uploaded Dec 27)
 - [x] **Clear README (+5 pts):** Live Railway URL + 4 screenshots added to `docs/screenshots/`
 - [x] **Product Feedback (+10 pts):** Submitted on [tally.so/r/EqK2bo](https://tally.so/r/EqK2bo) ✅
 - [ ] **Project Score (currently 33 / 50):** Re-review boost after calm 4-tab UI + live Railway link + screenshots
@@ -51,7 +51,7 @@
 ### 6. Daily Checkpoints (2 / 5 submitted — 1/day until Dec 29)
 - [x] **Checkpoint #1 — Dec 25**
 - [x] **Checkpoint #2 — Dec 26** ✅
-- [ ] **Checkpoint #3 — Dec 27**
+- [x] **Checkpoint #3 — Dec 27** ✅
 - [ ] **Checkpoint #4 — Dec 28**
 - [ ] **Checkpoint #5 — Dec 29**
 
@@ -59,7 +59,7 @@
 *Accepted platforms: X, LinkedIn, Instagram, Threads, YouTube, Facebook, Bluesky, Reddit, Medium, DEV, Hashnode. Tag `@SarvamAI` and `@SarvamForDevs` + `#SarvamYearEndHackathon`.*
 - Dec 25: `1 / 5` (X) ✅
 - Dec 26: `5 / 5` (Bluesky — all 5 submitted on wall, pending review) ✅
-- Dec 27: `0 / 5`
+- Dec 27: `5 / 5` (Bluesky) ✅
 - Dec 28: `0 / 5`
 - Dec 29: `0 / 5`
 
@@ -71,6 +71,6 @@
 |---|---|---|---|---|---|---|
 | Dec 25 | `99ab86a`, `74e565b` | `Started` | Done | 1/5 (X) | ~Rs 2.19 / 1,000 | Day 1 locked + calm 4-tab UI overhaul |
 | Dec 26 | `6db0631`, `753df39` | Submitted (`Building` + Live + Mayura) | Done | 5/5 (Bluesky) | ~Rs 2.50 / 1,000 | Day 2 100% complete! Railway live, Feedback done, 4 screenshots pushed |
-| Dec 27 | Pushed (Day 3) | Pending | Pending (due 11:59 PM IST) | 0/5 (Bluesky drafts ready) | ~Rs 5.67 / 1,000 | Anti-slop UI, Geist type, open-zero icons, CloudLoader, Credit Shield live |
+| Dec 27 | Pushed (`37738b8` + translate fix) | Demo video ready to submit | Done | 5/5 (Bluesky) | ~Rs 5.67 / 1,000 | Anti-slop UI, Geist type, icons, Credit Shield, YouTube demo, translate auto-LID fix |
 | Dec 28 | No | No | No | 0/5 | — | Record demo video + 10-lang QA |
 | Dec 29 | No | No | No | 0/5 | — | Final submission before Dec 30 12:00 AM IST |
