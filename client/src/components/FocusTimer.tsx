@@ -125,8 +125,8 @@ export function FocusTimer({
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-4">
-          <div className="nz-mono text-[40px] leading-none font-normal tracking-tight tabular-nums" style={{ color: 'var(--nz-ink)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="nz-mono text-[34px] leading-none font-normal tracking-tight tabular-nums sm:text-[40px]" style={{ color: 'var(--nz-ink)' }}>
             {mins}:{secs}
           </div>
 
@@ -138,7 +138,7 @@ export function FocusTimer({
                 setRemaining(target);
               }}
               aria-label="Reset timer"
-              className="flex h-11 w-11 items-center justify-center rounded-full transition"
+              className="flex h-10 w-10 items-center justify-center rounded-full transition sm:h-11 sm:w-11"
               style={{ background: 'var(--nz-surface-elevated)', color: 'var(--nz-ink-muted)' }}
             >
               <RotateCcw className="h-4 w-4" strokeWidth={1.6} />
@@ -148,7 +148,7 @@ export function FocusTimer({
               <button
                 type="button"
                 onClick={onCompleteMove}
-                className="min-h-11 px-6 text-[14px] font-medium transition"
+                className="min-h-10 px-4 text-[13px] font-medium transition sm:min-h-11 sm:px-6 sm:text-[14px]"
                 style={{
                   background: 'var(--nz-accent)',
                   color: 'var(--nz-accent-ink)',
@@ -161,7 +161,7 @@ export function FocusTimer({
               <button
                 type="button"
                 onClick={() => setRunning((r) => !r)}
-                className={`${running ? '' : 'nz-btn-primary'} min-h-11 px-6 text-[14px] font-medium transition`}
+                className={`${running ? '' : 'nz-btn-primary'} min-h-10 px-4 text-[13px] font-medium transition sm:min-h-11 sm:px-6 sm:text-[14px]`}
                 style={
                   running
                     ? {

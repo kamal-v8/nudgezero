@@ -697,18 +697,45 @@ export function ActionArtifactCard({
 
           {translateOpen && (
             <>
-              <div className="fixed inset-0 z-30" onClick={() => setTranslateOpen(false)} />
-              <div className="nz-modal absolute bottom-12 left-0 z-40 max-h-64 w-56 overflow-y-auto p-1.5">
+              <div
+                className="fixed inset-0 z-40 bg-black/50 sm:bg-transparent"
+                onClick={() => setTranslateOpen(false)}
+              />
+              <div
+                role="listbox"
+                aria-label="Translate to language"
+                className="nz-modal fixed inset-x-3 bottom-20 z-50 max-h-[60dvh] overflow-y-auto p-1.5 sm:absolute sm:inset-x-auto sm:bottom-12 sm:left-0 sm:z-50 sm:max-h-64 sm:w-56"
+              >
+                <div
+                  className="flex items-center justify-between px-3 py-2 sm:hidden"
+                  style={{ borderBottom: '1px solid var(--nz-border)' }}
+                >
+                  <span className="text-[13px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+                    Translate to
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTranslateOpen(false)}
+                    className="text-[12px]"
+                    style={{ color: 'var(--nz-ink-muted)' }}
+                  >
+                    Close
+                  </button>
+                </div>
                 {languages.map((lang) => (
                   <button
                     key={lang.code}
                     type="button"
+                    role="option"
+                    aria-selected={false}
                     onClick={() => handlePickTranslate(lang.code)}
-                    className="flex min-h-10 w-full items-center justify-between px-3 text-left text-[13px] transition"
-                    style={{ borderRadius: 'var(--nz-radius)', color: 'var(--nz-ink-muted)' }}
+                    className="nz-row flex min-h-11 w-full items-center justify-between px-3 text-left text-[14px] sm:min-h-10 sm:text-[13px]"
+                    style={{ borderRadius: 'var(--nz-radius)', color: 'var(--nz-ink)' }}
                   >
                     <span>{lang.label}</span>
-                    <span className="text-[12px]">{lang.nativeLabel}</span>
+                    <span className="text-[13px] opacity-80 sm:text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                      {lang.nativeLabel}
+                    </span>
                   </button>
                 ))}
               </div>
