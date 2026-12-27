@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { Loader2, Paperclip, Upload } from 'lucide-react';
+import { BookOpen, Loader2, Paperclip, Upload } from 'lucide-react';
 import type { NudgeResponse } from '../types';
+import { CloudLoader } from './CloudLoader';
 
 interface BookPageUploaderProps {
   disabled?: boolean;
@@ -15,9 +16,9 @@ interface BookPageUploaderProps {
 const MAX_BYTES = 10 * 1024 * 1024;
 const STEPS = [
   { id: 'uploading', label: 'Uploading page' },
-  { id: 'extracting', label: 'Reading text from page' },
-  { id: 'recapping', label: 'Writing short recap' },
-  { id: 'synthesizing', label: 'Preparing audio' },
+  { id: 'extracting', label: 'Extracting text with Document AI' },
+  { id: 'recapping', label: 'Writing 60-second recap' },
+  { id: 'synthesizing', label: 'Synthesizing voice nudge' },
 ];
 
 export function BookPageUploader({
@@ -117,9 +118,10 @@ export function BookPageUploader({
           type="button"
           disabled={disabled || uploading}
           onClick={() => inputRef.current?.click()}
-          title="PDF or page photo"
+          title="Attach book PDF or page photo (up to 3 pages)"
           aria-label="Attach PDF or page photo"
-          className="flex h-11 w-11 items-center justify-center rounded-full text-[#8E8E93] transition hover:bg-[#1D1D1D] hover:text-[#F4F4F5] disabled:opacity-40"
+          className="flex h-10 w-10 items-center justify-center rounded-full transition disabled:opacity-40"
+          style={{ color: uploading ? 'var(--nz-accent)' : 'var(--nz-ink-muted)' }}
         >
           {uploading ? (
             <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.6} />
@@ -134,7 +136,7 @@ export function BookPageUploader({
   const activeIdx = Math.max(0, STEPS.findIndex((s) => s.id === stage));
 
   return (
-    <div className="rounded-2xl bg-[#141414] p-5">
+    <div className="nz-surface p-4 animate-rise">
       <input
         ref={inputRef}
         type="file"
@@ -147,42 +149,58 @@ export function BookPageUploader({
         type="button"
         disabled={disabled || uploading}
         onClick={() => inputRef.current?.click()}
-        className="flex min-h-11 w-full flex-col items-center justify-center gap-2 rounded-xl bg-[#1D1D1D] px-4 py-6 text-center transition hover:bg-[#222222] disabled:opacity-60"
+        className="flex w-full flex-col items-center justify-center gap-2 border border-dashed px-4 py-6 text-center transition disabled:opacity-60"
+        style={{
+          borderColor: 'var(--nz-border-strong)',
+          borderRadius: 'var(--nz-radius)',
+          background: 'var(--nz-surface-elevated)',
+        }}
       >
         {uploading ? (
           <>
-            <Loader2 className="h-5 w-5 animate-spin text-[#F4F4F5]" strokeWidth={1.6} />
-            <span className="text-[15px] font-medium text-[#F4F4F5]">
+            <CloudLoader size={68} label={stageLabel || 'Reading page'} />
+            <span className="text-[14px] font-medium" style={{ color: 'var(--nz-ink)' }}>
               {stageLabel || 'Reading page'}
             </span>
           </>
         ) : (
           <>
-            <Upload className="h-5 w-5 text-[#8E8E93]" strokeWidth={1.6} />
-            <span className="text-[15px] font-medium text-[#F4F4F5]">
-              Upload PDF or page photo
+            <div className="nz-accent-badge flex h-10 w-10 items-center justify-center">
+              <BookOpen className="h-4 w-4" strokeWidth={1.6} />
+            </div>
+            <span className="text-[14px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+              Drop a book PDF or snap a page photo
             </span>
-            <span className="text-[13px] font-normal text-[#8E8E93]">
-              Up to 3 pages
+            <span className="flex items-center gap-1.5 text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+              <Upload className="h-3 w-3" strokeWidth={1.6} />
+              Up to 3 pages, turns into a 60s spoken recap
             </span>
           </>
         )}
       </button>
 
       {uploading && (
-        <div className="mt-4 space-y-1.5">
+        <div className="mt-4 space-y-2">
           {STEPS.map((s, idx) => {
             const active = idx === activeIdx;
             const done = idx < activeIdx;
             return (
-              <p
-                key={s.id}
-                className={`text-[13px] font-normal ${
-                  active ? 'text-[#F4F4F5]' : done ? 'text-[#8E8E93]' : 'text-[#55555A]'
-                }`}
-              >
-                {s.label}
-              </p>
+              <div key={s.id} className="flex items-center gap-2.5">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{
+                    background: active ? 'var(--nz-accent)' : done ? 'var(--nz-ink)' : 'var(--nz-border)',
+                  }}
+                />
+                <span
+                  className="text-[12px]"
+                  style={{
+                    color: active ? 'var(--nz-ink)' : done ? 'var(--nz-ink-muted)' : 'var(--nz-ink-dim)',
+                  }}
+                >
+                  {s.label}
+                </span>
+              </div>
             );
           })}
         </div>

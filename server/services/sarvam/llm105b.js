@@ -57,63 +57,63 @@ function modeSchemaInstruction(mode) {
   switch (mode) {
     case 'gym':
       return `{
-  "title": "Short punchy workout title",
+  "title": "<short 3-5 word workout name tailored to user energy>",
   "durationMinutes": 15,
-  "firstPhysicalAction": "Exact 10-second physical move to start right now",
+  "firstPhysicalAction": "<one literal 10-second physical move to start right now>",
   "exercises": [
-    { "name": "Exercise name", "sets": 3, "reps": "10 reps or 45s", "note": "Simple form cue" }
+    { "name": "<specific movement>", "sets": 3, "reps": "<e.g. 10 reps or 45s>", "note": "<brief form cue>" }
   ],
   "workSeconds": 45,
   "restSeconds": 30,
   "timerSeconds": 900,
-  "spokenScript": "Calm, punchy 2-3 sentence voice nudge (max 320 chars) in the target language."
+  "spokenScript": "<calm, grounded 2-3 sentence spoken nudge under 320 chars in the target language>"
 }`;
     case 'books':
       return `{
-  "title": "Book or chapter recap title",
+  "title": "<book or chapter recap title specific to user input>",
   "durationMinutes": 5,
-  "recapPoints": ["Key point 1", "Key point 2", "Key point 3"],
-  "recallQuestion": "One crisp active-recall question from the chapter",
-  "answerHint": "Short hint if user gets stuck",
-  "nextPageGoal": "Tiny next reading target (e.g. Read next 3 pages)",
+  "recapPoints": ["<specific key idea 1>", "<specific key idea 2>", "<specific key idea 3>"],
+  "recallQuestion": "<one crisp active-recall question from the chapter>",
+  "answerHint": "<short hint if the reader gets stuck>",
+  "nextPageGoal": "<tiny reading goal, e.g. Read next 3 pages>",
   "timerSeconds": 300,
-  "spokenScript": "60-second style spoken recap ending with the single recall question (max 900 chars) in the target language."
+  "spokenScript": "<60-second style spoken recap ending with the single recall question, under 900 chars>"
 }`;
     case 'skill':
       return `{
-  "title": "10-minute micro-drill title",
+  "title": "<short 3-6 word name for this 10-minute practice drill>",
   "durationMinutes": 10,
-  "firstPhysicalAction": "Exact literal first action (open file or run command)",
+  "firstPhysicalAction": "<literal first action: open a specific file, tab, or command>",
   "steps": [
-    { "label": "Step 1 concrete action", "minutes": 3 },
-    { "label": "Step 2 concrete action", "minutes": 4 },
-    { "label": "Step 3 concrete action", "minutes": 3 }
+    { "label": "<concrete verb-first step tailored to the skill>", "minutes": 3 },
+    { "label": "<second concrete hands-on step>", "minutes": 4 },
+    { "label": "<third tiny wrap-up or check step>", "minutes": 3 }
   ],
   "timerSeconds": 600,
-  "spokenScript": "Calm, punchy 2-3 sentence voice nudge (max 320 chars) in the target language."
+  "spokenScript": "<calm, grounded 2-3 sentence spoken nudge under 320 chars in the target language>"
 }`;
     case 'post':
       return `{
-  "title": "Social post draft title",
+  "title": "<short 3-5 word post topic title>",
   "platform": "X / LinkedIn",
-  "hook": "Opening punchy line",
-  "xDraft": "Sharp, zero-fluff X post strictly under 240 characters. No hashtags spam, no em-dashes.",
-  "linkedInDraft": "Clean, grounded 3-5 line LinkedIn post expanding on the same thought. No cringe hype, no em-dashes.",
+  "hook": "<sharp opening line>",
+  "xDraft": "<sharp zero-fluff X post strictly under 240 chars, no hashtag spam>",
+  "linkedInDraft": "<grounded 3-5 line LinkedIn post expanding the same insight>",
   "hashtags": ["tag1", "tag2"],
-  "spokenScript": "Calm, punchy 2-3 sentence voice nudge (max 320 chars) in the target language."
+  "spokenScript": "<calm, grounded 2-3 sentence spoken nudge under 320 chars in the target language>"
 }`;
     default:
       return `{
-  "title": "Immediate next action",
+  "title": "<short 3-6 word title naming the exact task the user mentioned>",
   "durationMinutes": 10,
-  "firstPhysicalAction": "Exact 10-second physical move right now",
+  "firstPhysicalAction": "<one literal 10-second physical move tailored to what the user said>",
   "steps": [
-    { "label": "Step 1", "minutes": 3 },
-    { "label": "Step 2", "minutes": 4 },
-    { "label": "Step 3", "minutes": 3 }
+    { "label": "<concrete verb-first action to start the task>", "minutes": 3 },
+    { "label": "<concrete core progress action for this task>", "minutes": 4 },
+    { "label": "<concrete finishing or checkpoint action>", "minutes": 3 }
   ],
   "timerSeconds": 600,
-  "spokenScript": "Calm, punchy 2-3 sentence voice nudge (max 320 chars) in the target language."
+  "spokenScript": "<calm, grounded 2-3 sentence spoken nudge under 320 chars in the target language>"
 }`;
   }
 }
@@ -172,6 +172,7 @@ export async function generateExecutionArtifact({
   const systemPrompt = [
     'You are NudgeZero, a minimalist anti-procrastination execution agent grounded in Pychyl & Sirois mood-regulation psychology.',
     'Never lecture, never mention streaks or guilt. Do NOT use em-dashes in any text.',
+    'Never output generic placeholders like "Step 1", "Step 2", "Immediate next action", or angle-bracket hints. Every step and title must be specific, concrete, and tailored to what the user just said.',
     'Return ONLY a single valid JSON object matching the exact schema requested. No markdown fences, no extra prose.',
     isIndic
       ? `Write "spokenScript" strictly in ${lang.label} (${lang.code}) using native script (keep technical loanwords in Latin if natural). Keep JSON keys in English. Write user-facing artifact fields (title, firstPhysicalAction, steps, exercises, recapPoints, recallQuestion, xDraft, linkedInDraft) in ${lang.label} using native script so the entire card is localized.`

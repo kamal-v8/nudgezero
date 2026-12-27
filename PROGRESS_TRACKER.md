@@ -14,22 +14,24 @@
 
 ## Live Points Breakdown
 
-### 1. Progress (10 / 50 pts submitted → 30 pts ready tonight)
+### 1. Progress (10 pts approved, `Building` submitted for morning review)
 - [x] **Started (+10 pts):** Public GitHub repo pushed & submitted
-- [ ] **Building (+20 pts → 30 total):** Submit tonight with live Railway URL
+- [x] **Building (+20 pts → 30 total):** Submitted Dec 26 with live Railway URL *(pending ~3h morning review)*
 - [ ] **Shipped (+20 pts → 50 total):** Final submission + README + live link + demo video
 
-### 2. Sarvam Products (5 / 6 credited → 45 pts ready tonight)
+### 2. Sarvam Products (5 credited, 6th `Mayura / Translate` submitted)
 *Distinct Sarvam products called in public GitHub code (`server/services/sarvam/`):*
 - [x] **Product 1 — Saaras v4 (+10 pts):** `saaras.js` — Voice rant STT (30s REST cap, codemix + 10 langs)
 - [x] **Product 2 — Sarvam Prism (+10 pts):** `prism.js` — Blocker type, mode, `should_shrink`, friction score
 - [x] **Product 3 — Sarvam 105B (+10 pts):** `llm105b.js` — Executable artifact + 2-min shrink + recall check
 - [x] **Product 4 — Sarvam TTS (+5 pts):** `tts.js` — Env-configured spoken nudge / 60s book recap
 - [x] **Product 5 — Document AI (+5 pts):** `documentAi.js` — Book chapter/page parser (3-page cap, SSE progress)
-- [ ] **Product 6 — Mayura / Sarvam Translate (+5 pts):** `translate.js` — Now runs actively inside `POST /api/nudge` (LID + Indic-to-EN normalization before Prism) — claim tonight!
+- [x] **Product 6 — Mayura / Sarvam Translate (+5 pts):** `translate.js` — Active inside `POST /api/nudge`; submitted Dec 26 *(pending morning review)*
 
-### 3. Daily Commits (10 / 40 pts — 5/day + 15 bonus for all 5 days)
+### 3. Daily Commits (15 / 40 pts — 5/day + 15 bonus for all 5 days)
 - [x] **Day 1 — Dec 25 (+5 pts):** `99ab86a` & `74e565b` pushed
+- [x] **Day 2 — Dec 26 (+5 pts):** `6db0631` & `753df39` pushed
+- [x] **Day 3 — Dec 27 (+5 pts):** Anti-slop UI, `Geist` typography, brand icons, `CloudLoader`, Credit Shield pushed
 - [x] **Day 2 — Dec 26 (+5 pts):** `6db0631` pushed (Railway config + `0.0.0.0` binding) — follow up with screenshots + README URL!
 - [ ] **Day 3 — Dec 27 (+5 pts)**
 - [ ] **Day 4 — Dec 28 (+5 pts)**
@@ -40,23 +42,23 @@
 - [x] Hindi (`hi-IN`), Kannada (`kn-IN`), Tamil (`ta-IN`), Telugu (`te-IN`), Malayalam (`ml-IN`), Marathi (`mr-IN`), Gujarati (`gu-IN`), Bengali (`bn-IN`), Punjabi (`pa-IN`), Odia (`od-IN`)
 
 ### 5. Deliverables & Quality
-- [ ] **Live Link (+10 pts):** `https://nudgezero-production.up.railway.app` (submit tonight)
+- [x] **Live Link (+10 pts):** `https://nudgezero-production.up.railway.app` (submitted Dec 26, pending review)
 - [ ] **Demo Video (+10 pts):** Record on Day 4 (Dec 28)
 - [x] **Clear README (+5 pts):** Live Railway URL + 4 screenshots added to `docs/screenshots/`
 - [x] **Product Feedback (+10 pts):** Submitted on [tally.so/r/EqK2bo](https://tally.so/r/EqK2bo) ✅
 - [ ] **Project Score (currently 33 / 50):** Re-review boost after calm 4-tab UI + live Railway link + screenshots
 
-### 6. Daily Checkpoints (1 / 5 submitted — 1/day until Dec 29)
+### 6. Daily Checkpoints (2 / 5 submitted — 1/day until Dec 29)
 - [x] **Checkpoint #1 — Dec 25**
-- [ ] **Checkpoint #2 — Dec 26 (due 11:59 PM IST tonight)**
+- [x] **Checkpoint #2 — Dec 26** ✅
 - [ ] **Checkpoint #3 — Dec 27**
 - [ ] **Checkpoint #4 — Dec 28**
 - [ ] **Checkpoint #5 — Dec 29**
 
-### 7. Social Posts (4 pts logged → +20 pts tonight — max 5/day)
-*Accepted platforms include **Bluesky**, X, LinkedIn, Instagram. Tag `@SarvamAI` and `@SarvamForDevs`, submit every URL on [wall](https://www.sarvam.ai/year-end-hackathon/wall).*
-- Dec 25: `1 / 5` (X)
-- Dec 26: `0 / 5` *(5 Bluesky drafts ready to post before 11:59 PM IST!)*
+### 7. Social Posts (24 pts submitted — max 5/day)
+*Accepted platforms: X, LinkedIn, Instagram, Threads, YouTube, Facebook, Bluesky, Reddit, Medium, DEV, Hashnode. Tag `@SarvamAI` and `@SarvamForDevs` + `#SarvamYearEndHackathon`.*
+- Dec 25: `1 / 5` (X) ✅
+- Dec 26: `5 / 5` (Bluesky — all 5 submitted on wall, pending review) ✅
 - Dec 27: `0 / 5`
 - Dec 28: `0 / 5`
 - Dec 29: `0 / 5`
@@ -68,7 +70,7 @@
 | Date (IST) | Commit Made? | Update Form? | Checkpoint? | Posts | Credits Est. | Notes |
 |---|---|---|---|---|---|---|
 | Dec 25 | `99ab86a`, `74e565b` | `Started` | Done | 1/5 (X) | ~Rs 2.19 / 1,000 | Day 1 locked + calm 4-tab UI overhaul |
-| Dec 26 | `6db0631` + screenshots pushed | Pending (`Building` + Live + Mayura) | Pending (due 11:59 PM IST) | 0/5 (Bluesky) | ~Rs 2.50 / 1,000 | Live on Railway, Feedback done, 4 screenshots added |
-| Dec 27 | No | No | No | 0/5 | — | Polish + dogfood + demo prep |
+| Dec 26 | `6db0631`, `753df39` | Submitted (`Building` + Live + Mayura) | Done | 5/5 (Bluesky) | ~Rs 2.50 / 1,000 | Day 2 100% complete! Railway live, Feedback done, 4 screenshots pushed |
+| Dec 27 | Pushed (Day 3) | Pending | Pending (due 11:59 PM IST) | 0/5 (Bluesky drafts ready) | ~Rs 5.67 / 1,000 | Anti-slop UI, Geist type, open-zero icons, CloudLoader, Credit Shield live |
 | Dec 28 | No | No | No | 0/5 | — | Record demo video + 10-lang QA |
 | Dec 29 | No | No | No | 0/5 | — | Final submission before Dec 30 12:00 AM IST |

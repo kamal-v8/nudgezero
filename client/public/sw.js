@@ -1,5 +1,13 @@
-const CACHE_NAME = 'nudgezero-shell-v1';
-const SHELL_ASSETS = ['/', '/manifest.json', '/icon.svg'];
+const CACHE_NAME = 'nudgezero-shell-v2';
+const SHELL_ASSETS = [
+  '/',
+  '/manifest.json',
+  '/favicon.svg',
+  '/icon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/apple-touch-icon.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

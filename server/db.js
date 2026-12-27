@@ -186,6 +186,24 @@ export function getCreditSummary(budget = Number(process.env.ESTIMATED_CREDIT_BU
   };
 }
 
+export function getTodaySpentInr() {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  if (sqliteDb) {
+    const row = sqliteDb
+      .prepare(`SELECT COALESCE(SUM(estimated_cost_inr), 0) AS spent FROM credit_events WHERE date(created_at) = date('now')`)
+      .get();
+    return Number((row?.spent || 0).toFixed(4));
+  }
+  const store = readJsonStore();
+  let sum = 0;
+  for (const ev of store.creditEvents) {
+    if (String(ev.created_at || '').startsWith(todayIso)) {
+      sum += Number(ev.estimated_cost_inr || 0);
+    }
+  }
+  return Number(sum.toFixed(4));
+}
+
 export function getMotionStats() {
   const todayIso = new Date().toISOString().slice(0, 10);
   if (sqliteDb) {

@@ -11,12 +11,20 @@
 server/data/
 
 # Dependencies & build output
-node_modules/
-client/node_modules/
-server/node_modules/
+**/node_modules/
 dist/
 client/dist/
 build/
+
+# Python caches
+**/__pycache__/
+*.py[cod]
+
+# Generated demo previews, video render caches & large video binaries
+docs/demo/_preview/
+docs/videos/*.mp4
+motion/cache/
+motion/rt
 
 # Local uploads & temporary audio
 uploads/

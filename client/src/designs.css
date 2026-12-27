@@ -1,0 +1,526 @@
+/* ==========================================================================
+   NudgeZero Design Lab — 6 Complete Live-Switchable Design Editions
+   Switch instantly via data-design="..." on <html> or ?design=<id>
+   ========================================================================== */
+
+:root,
+[data-design="obsidian"] {
+  color-scheme: dark;
+  --nz-bg: #0b0b0d;
+  --nz-bg-image: none;
+  --nz-rail: #0b0b0d;
+  --nz-surface: #131316;
+  --nz-surface-solid: #131316;
+  --nz-surface-elevated: #1b1b20;
+  --nz-surface-hover: rgba(255, 255, 255, 0.045);
+  --nz-border: rgba(255, 255, 255, 0.08);
+  --nz-border-strong: rgba(255, 255, 255, 0.16);
+  --nz-ink: #f4f4f6;
+  --nz-ink-muted: #9a9aa5;
+  --nz-ink-dim: #7c7c87;
+  --nz-accent: #e96c2f;
+  --nz-accent-soft: rgba(233, 108, 47, 0.12);
+  --nz-accent-ink: #0b0b0d;
+  --nz-accent-text: #f08955;
+  --nz-btn-primary-bg: #f4f4f6;
+  --nz-btn-primary-ink: #0b0b0d;
+  --nz-font-display: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --nz-font-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --nz-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nz-radius: 14px;
+  --nz-radius-pill: 9999px;
+  --nz-blur: none;
+  --nz-shadow: 0 20px 56px rgba(0, 0, 0, 0.56);
+  --nz-card-shadow: none;
+  --nz-orb-bg: #151519;
+  --nz-orb-active-bg: #e96c2f;
+  --nz-orb-active-ink: #0b0b0d;
+  --nz-display-style: normal;
+  --nz-display-weight: 500;
+  --nz-display-transform: none;
+  --nz-display-tracking: -0.032em;
+  --nz-selection: rgba(233, 108, 47, 0.28);
+}
+
+/* 2. Paper Journal — Editorial Light Mode (Claude / Anthropic / Sarvam.ai) */
+[data-design="editorial"] {
+  color-scheme: light;
+  --nz-bg: #f6f1e7;
+  --nz-bg-image: none;
+  --nz-rail: #efe8da;
+  --nz-surface: #fbf8f2;
+  --nz-surface-solid: #fbf8f2;
+  --nz-surface-elevated: #ece5d8;
+  --nz-surface-hover: rgba(26, 23, 20, 0.05);
+  --nz-border: #d8cfbe;
+  --nz-border-strong: #b9ad97;
+  --nz-ink: #1a1714;
+  --nz-ink-muted: #5c5347;
+  --nz-ink-dim: #8a7f6f;
+  --nz-accent: #bd4a28;
+  --nz-accent-soft: rgba(189, 74, 40, 0.11);
+  --nz-accent-ink: #fbf8f2;
+  --nz-accent-text: #9d381b;
+  --nz-btn-primary-bg: #1a1714;
+  --nz-btn-primary-ink: #f6f1e7;
+  --nz-font-display: "Newsreader", Georgia, serif;
+  --nz-font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --nz-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nz-radius: 6px;
+  --nz-radius-pill: 6px;
+  --nz-blur: none;
+  --nz-shadow: 0 8px 28px rgba(42, 37, 32, 0.06);
+  --nz-card-shadow: none;
+  --nz-orb-bg: #fbf8f2;
+  --nz-orb-active-bg: #bd4a28;
+  --nz-orb-active-ink: #fbf8f2;
+  --nz-display-style: normal;
+  --nz-display-weight: 500;
+  --nz-display-transform: none;
+  --nz-display-tracking: -0.02em;
+  --nz-selection: rgba(189, 74, 40, 0.22);
+}
+
+/* 3. Field Unit TE-01 — Braun / Teenage Engineering Hardware */
+[data-design="hardware"] {
+  color-scheme: light;
+  --nz-bg: #e7e5de;
+  --nz-bg-image:
+    radial-gradient(rgba(29, 29, 31, 0.06) 1px, transparent 1px);
+  --nz-rail: #dedbd2;
+  --nz-surface: #f1efe9;
+  --nz-surface-solid: #f1efe9;
+  --nz-surface-elevated: #d8d5cc;
+  --nz-surface-hover: rgba(29, 29, 31, 0.06);
+  --nz-border: #c6c2b7;
+  --nz-border-strong: #1d1d1f;
+  --nz-ink: #1d1d1f;
+  --nz-ink-muted: #57544c;
+  --nz-ink-dim: #7f7a70;
+  --nz-accent: #f2541b;
+  --nz-accent-soft: rgba(242, 84, 27, 0.14);
+  --nz-accent-ink: #ffffff;
+  --nz-accent-text: #c93d0b;
+  --nz-btn-primary-bg: #1d1d1f;
+  --nz-btn-primary-ink: #f1efe9;
+  --nz-font-display: "Space Grotesk", "Inter", sans-serif;
+  --nz-font-sans: "Space Grotesk", "Inter", sans-serif;
+  --nz-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nz-radius: 10px;
+  --nz-radius-pill: 8px;
+  --nz-blur: none;
+  --nz-shadow: 0 3px 0 #c6c2b7, 0 8px 20px rgba(0, 0, 0, 0.06);
+  --nz-card-shadow: 0 2px 0 #cbc7bc;
+  --nz-orb-bg: #1d1d1f;
+  --nz-orb-active-bg: #f2541b;
+  --nz-orb-active-ink: #1d1d1f;
+  --nz-display-style: normal;
+  --nz-display-weight: 600;
+  --nz-display-transform: none;
+  --nz-display-tracking: -0.028em;
+  --nz-selection: rgba(242, 84, 27, 0.28);
+}
+
+/* 4. Kontrol Grid — Swiss Brutalist Black / White / Signal Red */
+[data-design="swiss"] {
+  color-scheme: light;
+  --nz-bg: #f4f4f0;
+  --nz-bg-image: none;
+  --nz-rail: #111111;
+  --nz-surface: #ffffff;
+  --nz-surface-solid: #ffffff;
+  --nz-surface-elevated: #ecece6;
+  --nz-surface-hover: rgba(17, 17, 17, 0.06);
+  --nz-border: #111111;
+  --nz-border-strong: #111111;
+  --nz-ink: #111111;
+  --nz-ink-muted: #444440;
+  --nz-ink-dim: #73736c;
+  --nz-accent: #d92027;
+  --nz-accent-soft: rgba(217, 32, 39, 0.12);
+  --nz-accent-ink: #ffffff;
+  --nz-accent-text: #b8151b;
+  --nz-btn-primary-bg: #d92027;
+  --nz-btn-primary-ink: #ffffff;
+  --nz-font-display: "Bricolage Grotesque", "Helvetica Neue", sans-serif;
+  --nz-font-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --nz-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nz-radius: 0px;
+  --nz-radius-pill: 0px;
+  --nz-blur: none;
+  --nz-shadow: 4px 4px 0 #111111;
+  --nz-card-shadow: 3px 3px 0 #111111;
+  --nz-orb-bg: #111111;
+  --nz-orb-active-bg: #d92027;
+  --nz-orb-active-ink: #ffffff;
+  --nz-display-style: normal;
+  --nz-display-weight: 700;
+  --nz-display-transform: uppercase;
+  --nz-display-tracking: -0.032em;
+  --nz-selection: rgba(217, 32, 39, 0.22);
+}
+
+/* 5. Kyoto Sanctuary — Japanese Wabi-Sabi Organic Light */
+[data-design="wabisabi"] {
+  color-scheme: light;
+  --nz-bg: #f4f1ea;
+  --nz-bg-image: none;
+  --nz-rail: #ece7dc;
+  --nz-surface: #faf8f4;
+  --nz-surface-solid: #faf8f4;
+  --nz-surface-elevated: #e8e2d5;
+  --nz-surface-hover: rgba(44, 42, 41, 0.045);
+  --nz-border: rgba(44, 42, 41, 0.11);
+  --nz-border-strong: rgba(94, 112, 89, 0.45);
+  --nz-ink: #2c2a29;
+  --nz-ink-muted: #5a554f;
+  --nz-ink-dim: #6f6860;
+  --nz-accent: #5e7059;
+  --nz-accent-soft: rgba(94, 112, 89, 0.14);
+  --nz-accent-ink: #faf8f4;
+  --nz-accent-text: #455441;
+  --nz-btn-primary-bg: #2c2a29;
+  --nz-btn-primary-ink: #f4f1ea;
+  --nz-font-display: "Fraunces", Georgia, serif;
+  --nz-font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --nz-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nz-radius: 24px;
+  --nz-radius-pill: 9999px;
+  --nz-blur: none;
+  --nz-shadow: 0 12px 36px rgba(44, 42, 41, 0.06);
+  --nz-card-shadow: 0 4px 20px rgba(44, 42, 41, 0.03);
+  --nz-orb-bg: #ebe6db;
+  --nz-orb-active-bg: #5e7059;
+  --nz-orb-active-ink: #faf8f4;
+  --nz-display-style: normal;
+  --nz-display-weight: 400;
+  --nz-display-transform: none;
+  --nz-display-tracking: -0.02em;
+  --nz-selection: rgba(94, 112, 89, 0.24);
+}
+
+/* 6. Liquid Glass — Apple visionOS 2026 Dark Aurora */
+[data-design="aurora"] {
+  color-scheme: dark;
+  --nz-bg: #060710;
+  --nz-bg-image:
+    radial-gradient(720px circle at 18% 22%, rgba(56, 189, 248, 0.19), transparent 58%),
+    radial-gradient(680px circle at 82% 28%, rgba(52, 211, 153, 0.14), transparent 56%),
+    radial-gradient(760px circle at 60% 88%, rgba(129, 140, 248, 0.18), transparent 60%);
+  --nz-rail: rgba(12, 16, 32, 0.56);
+  --nz-surface: rgba(255, 255, 255, 0.065);
+  --nz-surface-solid: #101528;
+  --nz-surface-elevated: rgba(255, 255, 255, 0.11);
+  --nz-surface-hover: rgba(255, 255, 255, 0.12);
+  --nz-border: rgba(255, 255, 255, 0.14);
+  --nz-border-strong: rgba(56, 189, 248, 0.5);
+  --nz-ink: #f2f7ff;
+  --nz-ink-muted: #9eb0cb;
+  --nz-ink-dim: #647696;
+  --nz-accent: #38bdf8;
+  --nz-accent-soft: rgba(56, 189, 248, 0.16);
+  --nz-accent-ink: #060710;
+  --nz-accent-text: #7dd3fc;
+  --nz-btn-primary-bg: linear-gradient(135deg, #38bdf8 0%, #34d399 100%);
+  --nz-btn-primary-ink: #060710;
+  --nz-font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --nz-font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --nz-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nz-radius: 22px;
+  --nz-radius-pill: 9999px;
+  --nz-blur: blur(28px) saturate(145%);
+  --nz-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  --nz-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 16px 40px rgba(0, 0, 0, 0.35);
+  --nz-orb-bg: rgba(255, 255, 255, 0.08);
+  --nz-orb-active-bg: linear-gradient(135deg, #38bdf8 0%, #34d399 100%);
+  --nz-orb-active-ink: #060710;
+  --nz-display-style: normal;
+  --nz-display-weight: 600;
+  --nz-display-transform: none;
+  --nz-display-tracking: -0.03em;
+  --nz-selection: rgba(56, 189, 248, 0.32);
+}
+
+/* 7. Solaris Noir — Espresso Dark Luxury / Champagne Gold (Leica / Hermès) */
+[data-design="monolith"] {
+  color-scheme: dark;
+  --nz-bg: #0a0806;
+  --nz-bg-image: none;
+  --nz-rail: #0e0b08;
+  --nz-surface: #15110d;
+  --nz-surface-solid: #15110d;
+  --nz-surface-elevated: #1f1913;
+  --nz-surface-hover: rgba(212, 168, 83, 0.08);
+  --nz-border: rgba(212, 168, 83, 0.16);
+  --nz-border-strong: rgba(212, 168, 83, 0.42);
+  --nz-ink: #f6f0e4;
+  --nz-ink-muted: #b0a28c;
+  --nz-ink-dim: #756856;
+  --nz-accent: #d4a853;
+  --nz-accent-soft: rgba(212, 168, 83, 0.14);
+  --nz-accent-ink: #0a0806;
+  --nz-accent-text: #e6c680;
+  --nz-btn-primary-bg: #d4a853;
+  --nz-btn-primary-ink: #0a0806;
+  --nz-font-display: "Cormorant Garamond", Georgia, serif;
+  --nz-font-sans: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+  --nz-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nz-radius: 12px;
+  --nz-radius-pill: 9999px;
+  --nz-blur: blur(18px);
+  --nz-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+  --nz-card-shadow: inset 0 1px 0 rgba(212, 168, 83, 0.10);
+  --nz-orb-bg: #17120e;
+  --nz-orb-active-bg: #d4a853;
+  --nz-orb-active-ink: #0a0806;
+  --nz-display-style: normal;
+  --nz-display-weight: 500;
+  --nz-display-transform: none;
+  --nz-display-tracking: -0.01em;
+  --nz-selection: rgba(212, 168, 83, 0.28);
+}
+
+/* 8. Phosphor Lab — Deep CRT Charcoal / Emerald Terminal */
+[data-design="terminal"] {
+  color-scheme: dark;
+  --nz-bg: #060b08;
+  --nz-bg-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(74, 222, 128, 0.025) 0px,
+      rgba(74, 222, 128, 0.025) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(620px circle at 50% 35%, rgba(74, 222, 128, 0.10), transparent 64%);
+  --nz-rail: rgba(8, 15, 11, 0.9);
+  --nz-surface: rgba(13, 24, 17, 0.82);
+  --nz-surface-solid: #0d1811;
+  --nz-surface-elevated: rgba(20, 38, 27, 0.9);
+  --nz-surface-hover: rgba(74, 222, 128, 0.09);
+  --nz-border: rgba(74, 222, 128, 0.18);
+  --nz-border-strong: rgba(74, 222, 128, 0.55);
+  --nz-ink: #dfffe9;
+  --nz-ink-muted: #7ab892;
+  --nz-ink-dim: #46785a;
+  --nz-accent: #4ade80;
+  --nz-accent-soft: rgba(74, 222, 128, 0.14);
+  --nz-accent-ink: #060b08;
+  --nz-accent-text: #86efac;
+  --nz-btn-primary-bg: #4ade80;
+  --nz-btn-primary-ink: #060b08;
+  --nz-font-display: "JetBrains Mono", ui-monospace, monospace;
+  --nz-font-sans: "JetBrains Mono", ui-monospace, monospace;
+  --nz-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nz-radius: 6px;
+  --nz-radius-pill: 4px;
+  --nz-blur: none;
+  --nz-shadow: 0 0 32px rgba(74, 222, 128, 0.12);
+  --nz-card-shadow: inset 0 1px 0 rgba(74, 222, 128, 0.08);
+  --nz-orb-bg: #0c1710;
+  --nz-orb-active-bg: #4ade80;
+  --nz-orb-active-ink: #060b08;
+  --nz-display-style: normal;
+  --nz-display-weight: 500;
+  --nz-display-transform: none;
+  --nz-selection: rgba(74, 222, 128, 0.28);
+}
+
+/* ==========================================================================
+   Semantic Utility Classes consuming active design tokens
+   ========================================================================== */
+
+body {
+  background-color: var(--nz-bg);
+  color: var(--nz-ink);
+  font-family: var(--nz-font-sans);
+  caret-color: var(--nz-accent);
+  text-underline-offset: 4px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--nz-selection);
+  color: var(--nz-ink);
+}
+
+.nz-canvas {
+  background-color: var(--nz-bg);
+  background-image: var(--nz-bg-image);
+  color: var(--nz-ink);
+}
+
+[data-design="hardware"] .nz-canvas {
+  background-size: 16px 16px;
+}
+
+.nz-rail {
+  background: var(--nz-rail);
+  backdrop-filter: var(--nz-blur);
+  -webkit-backdrop-filter: var(--nz-blur);
+  border-color: var(--nz-border);
+}
+
+.nz-bottom-nav {
+  background: var(--nz-bg);
+  border-color: var(--nz-border);
+}
+
+[data-design="swiss"] .nz-rail,
+[data-design="swiss"] .nz-bottom-nav {
+  background: #111111;
+  color: #f4f4f0;
+}
+
+.nz-surface {
+  background: var(--nz-surface);
+  backdrop-filter: var(--nz-blur);
+  -webkit-backdrop-filter: var(--nz-blur);
+  border: 1px solid var(--nz-border);
+  border-radius: var(--nz-radius);
+  box-shadow: var(--nz-card-shadow);
+}
+
+.nz-modal {
+  background: var(--nz-surface-solid);
+  border: 1px solid var(--nz-border-strong);
+  border-radius: var(--nz-radius);
+  box-shadow: var(--nz-shadow);
+}
+
+.nz-pill {
+  background: var(--nz-surface);
+  backdrop-filter: var(--nz-blur);
+  -webkit-backdrop-filter: var(--nz-blur);
+  border: 1px solid var(--nz-border);
+  border-radius: var(--nz-radius-pill);
+  color: var(--nz-ink);
+}
+
+.nz-interactive {
+  background: var(--nz-surface);
+  border: 1px solid var(--nz-border);
+  border-radius: var(--nz-radius);
+  box-shadow: var(--nz-card-shadow);
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    transform 140ms ease-out;
+}
+
+.nz-interactive:hover {
+  background: var(--nz-surface-elevated);
+  border-color: var(--nz-border-strong);
+}
+
+.nz-interactive:active {
+  transform: scale(0.985);
+}
+
+.nz-row {
+  transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.nz-row:hover {
+  background: var(--nz-surface-hover);
+}
+
+[data-design="hardware"] .nz-interactive:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+[data-design="swiss"] .nz-interactive:hover {
+  border-color: var(--nz-accent);
+  box-shadow: 4px 4px 0 var(--nz-accent);
+  transform: translate(-1px, -1px);
+}
+
+.nz-btn-primary {
+  background: var(--nz-btn-primary-bg);
+  color: var(--nz-btn-primary-ink);
+  border-radius: var(--nz-radius-pill);
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nz-btn-primary:hover {
+  opacity: 0.92;
+}
+
+.nz-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.nz-btn-primary:disabled {
+  background: var(--nz-surface-elevated);
+  color: var(--nz-ink-muted);
+  border: 1px solid var(--nz-border);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.nz-display {
+  font-family: var(--nz-font-display);
+  font-style: var(--nz-display-style);
+  font-weight: var(--nz-display-weight);
+  text-transform: var(--nz-display-transform);
+  letter-spacing: var(--nz-display-tracking, -0.02em);
+  font-feature-settings: "kern" 1, "liga" 1;
+}
+
+.nz-mono {
+  font-family: var(--nz-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.nz-accent-badge {
+  background: var(--nz-accent-soft);
+  color: var(--nz-accent-text);
+  border-radius: var(--nz-radius-pill);
+}
+
+.nz-divider {
+  border-color: var(--nz-border);
+}
+
+/* Override icon button inside hardware/swiss dark orb */
+[data-design="hardware"] .nz-orb-idle,
+[data-design="swiss"] .nz-orb-idle {
+  color: #f4f4f0;
+}
+
+[data-design="swiss"] .nz-swiss-rail-item {
+  color: #b8b8b0;
+}
+[data-design="swiss"] .nz-swiss-rail-item:hover {
+  background: #222222;
+  color: #ffffff;
+}
+[data-design="swiss"] .nz-swiss-rail-active {
+  background: #d92027 !important;
+  color: #ffffff !important;
+}
+[data-design="swiss"] .nz-swiss-rail-text {
+  color: #f4f4f0;
+}
+[data-design="swiss"] .nz-swiss-rail-muted {
+  color: #a8a8a0;
+}
+[data-design="swiss"] .nz-swiss-rail-card {
+  background: #1a1a1a;
+  border-color: #333333;
+}
+
+[data-design="terminal"] h1.nz-display {
+  font-size: 32px;
+  letter-spacing: -0.04em;
+}
+@media (max-width: 639px) {
+  [data-design="terminal"] h1.nz-display {
+    font-size: 26px;
+  }
+}

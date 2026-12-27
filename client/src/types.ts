@@ -61,7 +61,6 @@ export interface PipelineTraceItem {
   service: string;
   step: string;
   latencyMs: number;
-  estimatedCostInr: number;
   detail?: string;
 }
 
@@ -69,20 +68,6 @@ export interface AudioPayload {
   base64: string;
   mimeType: string;
   providerLabel: string;
-}
-
-export interface CreditSummary {
-  budget: number;
-  totalSpentInr: number;
-  remainingEst: number;
-  totalCalls: number;
-  byService: Array<{
-    service: string;
-    calls: number;
-    total_units: number;
-    unit_type: string;
-    spent_inr: number;
-  }>;
 }
 
 export interface MotionStats {
@@ -111,7 +96,6 @@ export interface NudgeSession {
   spokenScript: string;
   pipelineTrace?: PipelineTraceItem[];
   hasAudio: boolean;
-  estimatedCostInr: number;
   completed: boolean;
 }
 
@@ -122,7 +106,5 @@ export interface NudgeResponse {
   spokenScript: string;
   pipelineTrace?: PipelineTraceItem[];
   audio: AudioPayload | null;
-  estimatedCostInr: number;
-  credits: CreditSummary;
   stats?: MotionStats;
 }

@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Loader2, Mic, Pause, Play, Square } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Languages,
+  Loader2,
+  Mic,
+  Minimize2,
+  Square,
+} from 'lucide-react';
 import type {
   AudioPayload,
   Diagnosis,
@@ -8,6 +18,7 @@ import type {
   PipelineTraceItem,
   RecallFeedback,
 } from '../types';
+import { AudioStrip } from './AudioStrip';
 import { FocusTimer } from './FocusTimer';
 import { PipelineTraceDrawer } from './PipelineTraceDrawer';
 
@@ -17,7 +28,6 @@ interface ActionArtifactCardProps {
   spokenScript: string;
   audio: AudioPayload | null;
   pipelineTrace: PipelineTraceItem[];
-  totalCostInr: number;
   languages: LanguageOption[];
   completed: boolean;
   autoPlay: boolean;
@@ -35,7 +45,7 @@ const BLOCKER_PLAIN: Record<string, string> = {
   activation_dread: 'Hard to start',
   perfectionism: 'Perfectionism',
   delayed_reward: 'Delayed reward',
-  other: 'Friction',
+  other: 'Starting friction',
 };
 
 export function ActionArtifactCard({
@@ -44,7 +54,6 @@ export function ActionArtifactCard({
   audio,
   diagnosis,
   pipelineTrace,
-  totalCostInr,
   languages,
   completed,
   autoPlay,
@@ -119,7 +128,7 @@ export function ActionArtifactCard({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Clipboard optional
+      // Optional
     }
   }
 
@@ -204,68 +213,58 @@ export function ActionArtifactCard({
     }
   }
 
-  const blockerText = BLOCKER_PLAIN[diagnosis.blockerType] || 'Friction';
+  const blockerText = BLOCKER_PLAIN[diagnosis.blockerType] || 'Starting friction';
   const blockerPct = Math.round((diagnosis.blockerProbability || 0) * 100);
   const canShrinkAgain =
     (artifact.mode === 'gym' || artifact.mode === 'skill' || artifact.mode === 'general') &&
     !artifact.isShrunkTwice;
   const activeDraft = postTab === 'linkedin' ? editableLi : editableX;
 
+  const listCount = artifact.exercises?.length || artifact.steps?.length || 0;
+  const checkedCount = Object.values(checkedItems).filter(Boolean).length;
+  const xRatio = Math.min(1, editableX.length / MAX_X_CHARS);
+  const xRingR = 9;
+  const xRingC = 2 * Math.PI * xRingR;
+
   return (
-    <div className="space-y-6">
-      {/* Clean Header */}
-      <div className="space-y-2">
-        <div className="flex items-start justify-between gap-4">
-          <h1 className="text-[24px] leading-[1.2] font-medium tracking-tight text-[#F4F4F5]">
-            {artifact.title}
-          </h1>
-          {artifact.mode !== 'gym' && artifact.mode !== 'skill' && artifact.mode !== 'general' && (
-            <button
-              type="button"
-              onClick={onToggleComplete}
-              className="min-h-11 shrink-0 rounded-full bg-[#141414] px-4 text-[13px] font-medium text-[#F4F4F5] transition hover:bg-[#1D1D1D]"
-            >
-              {completed ? 'Done' : 'Mark done'}
-            </button>
-          )}
+    <div className="space-y-5 animate-rise">
+      {/* Header + Insight */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="nz-accent-badge inline-flex items-center gap-1.5 px-3 py-1 text-[12px] font-medium">
+            {blockerText}
+            <span className="nz-mono text-[11px] opacity-80 tabular-nums">{blockerPct}%</span>
+          </span>
+
+          <span className="nz-pill inline-flex items-center px-3 py-1 text-[12px] capitalize" style={{ color: 'var(--nz-ink-muted)' }}>
+            {artifact.mode}
+            {artifact.durationMinutes ? `, ${artifact.durationMinutes} min` : ''}
+          </span>
+
+          <button
+            type="button"
+            onClick={() => setTraceOpen(true)}
+            className="nz-pill nz-mono ml-auto inline-flex items-center gap-1.5 px-3 py-1 text-[11px] transition hover:opacity-80 tabular-nums"
+            style={{ color: 'var(--nz-ink-muted)' }}
+          >
+            How this ran ({pipelineTrace.length})
+          </button>
         </div>
-        <p className="text-[13px] font-normal text-[#8E8E93]">
-          {blockerText}, {blockerPct}%
-          {artifact.durationMinutes ? ` and shrunk to ${artifact.durationMinutes} min` : ''}
-        </p>
+
+        <h1 className="nz-display text-[28px] leading-[1.12] sm:text-[36px]" style={{ color: 'var(--nz-ink)' }}>
+          {artifact.title}
+        </h1>
       </div>
 
-      {/* Inline Audio Strip */}
+      {/* Spoken Nudge */}
       {(audio?.base64 || spokenScript) && (
-        <div className="flex items-start gap-3 rounded-2xl bg-[#141414] p-4">
-          {audio?.base64 && (
-            <button
-              type="button"
-              onClick={toggleAudio}
-              aria-label={playing ? 'Pause nudge' : 'Play nudge'}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1D1D1D] text-[#F4F4F5] transition hover:bg-[#222222]"
-            >
-              {playing ? (
-                <Pause className="h-4 w-4" strokeWidth={1.6} />
-              ) : (
-                <Play className="h-4 w-4 translate-x-[1px]" strokeWidth={1.6} />
-              )}
-            </button>
-          )}
-          <div className="min-w-0 flex-1 pt-0.5">
-            <p className="text-[15px] leading-[1.5] font-normal text-[#F4F4F5]">
-              {spokenScript}
-            </p>
-            {audio?.base64 && (
-              <button
-                type="button"
-                onClick={toggleAudio}
-                className="mt-1 text-[13px] font-medium text-[#8E8E93] transition hover:text-[#F4F4F5]"
-              >
-                {playing ? 'Pause nudge' : 'Replay nudge'}
-              </button>
-            )}
-          </div>
+        <>
+          <AudioStrip
+            script={spokenScript}
+            hasAudio={Boolean(audio?.base64)}
+            playing={playing}
+            onToggle={toggleAudio}
+          />
           <audio
             ref={audioRef}
             onEnded={() => setPlaying(false)}
@@ -273,109 +272,150 @@ export function ActionArtifactCard({
             onPlay={() => setPlaying(true)}
             className="hidden"
           />
-        </div>
+        </>
       )}
 
-      {/* First physical step */}
+      {/* First Physical 10s Move — clean tonal row, no one-sided bar */}
       {artifact.firstPhysicalAction && (
-        <p className="text-[15px] font-medium text-[#F4F4F5]">
-          First: {artifact.firstPhysicalAction}
-        </p>
+        <div
+          className="px-4 py-3.5"
+          style={{ background: 'var(--nz-surface)', borderRadius: 'var(--nz-radius)' }}
+        >
+          <p className="text-[12px] font-medium" style={{ color: 'var(--nz-accent-text)' }}>
+            First 10 seconds
+          </p>
+          <p className="mt-0.5 text-[15px] leading-[1.5] font-medium" style={{ color: 'var(--nz-ink)' }}>
+            {artifact.firstPhysicalAction}
+          </p>
+        </div>
       )}
 
       {/* Gym Exercises */}
       {Array.isArray(artifact.exercises) && artifact.exercises.length > 0 && (
-        <div className="divide-y divide-[#222222] rounded-2xl bg-[#141414] px-4">
-          {artifact.exercises.map((ex, i) => {
-            const checked = Boolean(checkedItems[i]);
-            return (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setCheckedItems((prev) => ({ ...prev, [i]: !prev[i] }))}
-                className="flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left transition"
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                      checked ? 'bg-[#F4F4F5] text-[#0A0A0A]' : 'bg-[#1D1D1D]'
-                    }`}
-                  >
-                    {checked && <Check className="h-3 w-3" strokeWidth={2} />}
-                  </span>
-                  <div>
-                    <p
-                      className={`text-[15px] font-normal ${
-                        checked ? 'text-[#8E8E93] line-through' : 'text-[#F4F4F5]'
-                      }`}
+        <div className="nz-surface overflow-hidden">
+          <div className="flex items-center justify-between border-b px-5 py-3" style={{ borderColor: 'var(--nz-border)' }}>
+            <span className="text-[12px] font-medium" style={{ color: 'var(--nz-ink-muted)' }}>
+              Session checklist
+            </span>
+            <span className="nz-mono text-[12px] tabular-nums" style={{ color: 'var(--nz-ink-muted)' }}>
+              {checkedCount}/{listCount}
+            </span>
+          </div>
+          <div className="divide-y" style={{ borderColor: 'var(--nz-border)' }}>
+            {artifact.exercises.map((ex, i) => {
+              const checked = Boolean(checkedItems[i]);
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setCheckedItems((prev) => ({ ...prev, [i]: !prev[i] }))}
+                  className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition"
+                  style={{ borderColor: 'var(--nz-border)' }}
+                >
+                  <div className="flex items-center gap-3.5">
+                    <span
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition"
+                      style={{
+                        background: checked ? 'var(--nz-accent)' : 'var(--nz-surface-elevated)',
+                        color: checked ? 'var(--nz-accent-ink)' : 'transparent',
+                        border: checked ? 'none' : '1px solid var(--nz-border-strong)',
+                      }}
                     >
-                      {ex.name}
-                    </p>
-                    {ex.note && <p className="text-[13px] text-[#8E8E93]">{ex.note}</p>}
+                      {checked && <Check className="h-3 w-3" strokeWidth={2.4} />}
+                    </span>
+                    <div>
+                      <p
+                        className={`text-[15px] ${checked ? 'line-through opacity-50' : ''}`}
+                        style={{ color: 'var(--nz-ink)' }}
+                      >
+                        {ex.name}
+                      </p>
+                      {ex.note && (
+                        <p className="text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                          {ex.note}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <span className="shrink-0 font-mono text-[13px] text-[#8E8E93]">
-                  {ex.sets}x{ex.reps}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="nz-mono shrink-0 text-[12px] tabular-nums" style={{ color: 'var(--nz-ink-muted)' }}>
+                    {ex.sets}x{ex.reps}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
       {/* Skill / General Checklist */}
       {Array.isArray(artifact.steps) && artifact.steps.length > 0 && (
-        <div className="divide-y divide-[#222222] rounded-2xl bg-[#141414] px-4">
-          {artifact.steps.map((step, i) => {
-            const checked = Boolean(checkedItems[i]);
-            return (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setCheckedItems((prev) => ({ ...prev, [i]: !prev[i] }))}
-                className="flex min-h-14 w-full items-center justify-between gap-4 py-3 text-left"
-              >
-                <span className="flex items-center gap-3">
-                  <span
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                      checked ? 'bg-[#F4F4F5] text-[#0A0A0A]' : 'bg-[#1D1D1D]'
-                    }`}
-                  >
-                    {checked && <Check className="h-3 w-3" strokeWidth={2} />}
+        <div className="nz-surface overflow-hidden">
+          <div className="flex items-center justify-between border-b px-5 py-3" style={{ borderColor: 'var(--nz-border)' }}>
+            <span className="text-[12px] font-medium" style={{ color: 'var(--nz-ink-muted)' }}>
+              Action steps
+            </span>
+            <span className="nz-mono text-[12px] tabular-nums" style={{ color: 'var(--nz-ink-muted)' }}>
+              {checkedCount}/{listCount}
+            </span>
+          </div>
+          <div className="divide-y" style={{ borderColor: 'var(--nz-border)' }}>
+            {artifact.steps.map((step, i) => {
+              const checked = Boolean(checkedItems[i]);
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setCheckedItems((prev) => ({ ...prev, [i]: !prev[i] }))}
+                  className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition"
+                  style={{ borderColor: 'var(--nz-border)' }}
+                >
+                  <span className="flex items-center gap-3.5">
+                    <span
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition"
+                      style={{
+                        background: checked ? 'var(--nz-accent)' : 'var(--nz-surface-elevated)',
+                        color: checked ? 'var(--nz-accent-ink)' : 'transparent',
+                        border: checked ? 'none' : '1px solid var(--nz-border-strong)',
+                      }}
+                    >
+                      {checked && <Check className="h-3 w-3" strokeWidth={2.4} />}
+                    </span>
+                    <span
+                      className={`text-[15px] ${checked ? 'line-through opacity-50' : ''}`}
+                      style={{ color: 'var(--nz-ink)' }}
+                    >
+                      {step.label}
+                    </span>
                   </span>
-                  <span
-                    className={`text-[15px] font-normal ${
-                      checked ? 'text-[#8E8E93] line-through' : 'text-[#F4F4F5]'
-                    }`}
-                  >
-                    {step.label}
+                  <span className="nz-mono shrink-0 text-[12px] tabular-nums" style={{ color: 'var(--nz-ink-muted)' }}>
+                    {step.minutes}m
                   </span>
-                </span>
-                <span className="shrink-0 font-mono text-[13px] text-[#8E8E93]">
-                  {step.minutes}m
-                </span>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
-      {/* Books Recap + Active Recall */}
+      {/* Books Recall Studio */}
       {artifact.mode === 'books' && (
-        <div className="space-y-4 rounded-2xl bg-[#141414] p-5">
+        <div className="nz-surface space-y-4 p-5">
           {artifact.recallQuestion && (
-            <div className="space-y-2">
-              <p className="text-[13px] text-[#8E8E93]">Recall check</p>
-              <p className="text-[15px] font-medium text-[#F4F4F5]">
+            <div className="space-y-1.5">
+              <p className="text-[12px] font-medium" style={{ color: 'var(--nz-accent-text)' }}>
+                Active recall check
+              </p>
+              <p className="text-[16px] leading-[1.45] font-medium" style={{ color: 'var(--nz-ink)' }}>
                 {artifact.recallQuestion}
               </p>
               {artifact.answerHint && (
                 <button
                   type="button"
                   onClick={() => setShowHint((h) => !h)}
-                  className="text-[13px] font-medium text-[#8E8E93] transition hover:text-[#F4F4F5]"
+                  className="text-[12px] font-medium transition hover:opacity-80"
+                  style={{ color: 'var(--nz-ink-muted)' }}
                 >
-                  {showHint ? artifact.answerHint : 'Show hint'}
+                  {showHint ? artifact.answerHint : 'Reveal hint'}
                 </button>
               )}
             </div>
@@ -386,18 +426,24 @@ export function ActionArtifactCard({
               type="text"
               value={recallText}
               onChange={(e) => setRecallText(e.target.value)}
-              placeholder="Write or speak your answer"
-              className="min-h-11 min-w-0 flex-1 rounded-full bg-[#1D1D1D] px-4 text-[15px] text-[#F4F4F5] placeholder:text-[#8E8E93] outline-none"
+              placeholder="Your answer"
+              className="min-h-11 min-w-0 flex-1 px-4 text-[14px] outline-none"
+              style={{
+                background: 'var(--nz-surface-elevated)',
+                color: 'var(--nz-ink)',
+                borderRadius: 'var(--nz-radius-pill)',
+                border: '1px solid var(--nz-border)',
+              }}
             />
             <button
               type="button"
               onClick={toggleRecallVoice}
-              aria-label="Speak answer"
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition ${
-                recallRecording
-                  ? 'bg-[#F4F4F5] text-[#0A0A0A]'
-                  : 'bg-[#1D1D1D] text-[#8E8E93] hover:text-[#F4F4F5]'
-              }`}
+              aria-label="Speak recall answer"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition"
+              style={{
+                background: recallRecording ? 'var(--nz-accent)' : 'var(--nz-surface-elevated)',
+                color: recallRecording ? 'var(--nz-accent-ink)' : 'var(--nz-ink-muted)',
+              }}
             >
               {recallRecording ? (
                 <Square className="h-4 w-4 fill-current" strokeWidth={1.6} />
@@ -408,38 +454,53 @@ export function ActionArtifactCard({
             <button
               type="submit"
               disabled={checkingRecall || !recallText.trim()}
-              className="min-h-11 shrink-0 rounded-full bg-[#F4F4F5] px-5 text-[15px] font-medium text-[#0A0A0A] transition hover:opacity-90 disabled:opacity-40"
+              className="nz-btn-primary min-h-11 shrink-0 px-5 text-[14px] font-medium disabled:opacity-40"
             >
               {checkingRecall ? 'Checking' : 'Check'}
             </button>
           </form>
 
           {recallResult && (
-            <div className="space-y-1 rounded-xl bg-[#1D1D1D] p-4">
-              <p className="text-[13px] text-[#8E8E93]">
-                {recallResult.verdict} <span className="font-mono">{recallResult.score}%</span>
-              </p>
-              <p className="text-[15px] text-[#F4F4F5]">{recallResult.feedback}</p>
+            <div className="space-y-2 p-4" style={{ background: 'var(--nz-surface-elevated)', borderRadius: 'var(--nz-radius)' }}>
+              <div className="flex items-center justify-between">
+                <span className="text-[12px] font-medium" style={{ color: 'var(--nz-accent-text)' }}>
+                  {recallResult.verdict}
+                </span>
+                <span className="nz-mono text-[12px] tabular-nums" style={{ color: 'var(--nz-ink)' }}>
+                  {recallResult.score}%
+                </span>
+              </div>
+              <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: 'var(--nz-border)' }}>
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${Math.min(100, Math.max(4, recallResult.score))}%`, background: 'var(--nz-accent)' }}
+                />
+              </div>
+              <p className="text-[14px]" style={{ color: 'var(--nz-ink)' }}>{recallResult.feedback}</p>
               {recallResult.missingPoint && (
-                <p className="text-[13px] text-[#8E8E93]">{recallResult.missingPoint}</p>
+                <p className="text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                  Reinforce: {recallResult.missingPoint}
+                </p>
               )}
             </div>
           )}
 
           {Array.isArray(artifact.recapPoints) && artifact.recapPoints.length > 0 && (
-            <div className="pt-1">
+            <div className="border-t pt-3" style={{ borderColor: 'var(--nz-border)' }}>
               <button
                 type="button"
                 onClick={() => setShowKeyPoints((v) => !v)}
-                className="min-h-11 text-[13px] font-medium text-[#8E8E93] transition hover:text-[#F4F4F5]"
+                className="text-[12px] font-medium transition hover:opacity-80"
+                style={{ color: 'var(--nz-ink-muted)' }}
               >
                 {showKeyPoints ? 'Hide key points' : 'Show key points'}
               </button>
               {showKeyPoints && (
-                <ul className="mt-2 space-y-2">
+                <ul className="mt-2.5 space-y-1.5">
                   {artifact.recapPoints.map((pt, i) => (
-                    <li key={i} className="text-[15px] font-normal text-[#F4F4F5]">
-                      {pt}
+                    <li key={i} className="flex gap-2.5 text-[14px]" style={{ color: 'var(--nz-ink)' }}>
+                      <span className="mt-2 h-1 w-1 shrink-0 rounded-full" style={{ background: 'var(--nz-accent)' }} />
+                      <span>{pt}</span>
                     </li>
                   ))}
                 </ul>
@@ -449,37 +510,52 @@ export function ActionArtifactCard({
         </div>
       )}
 
-      {/* Post Draft */}
+      {/* Post Draft Studio */}
       {artifact.mode === 'post' && (
-        <div className="space-y-4 rounded-2xl bg-[#141414] p-5">
+        <div className="nz-surface space-y-4 p-5">
           <div className="flex items-center justify-between">
-            <div className="flex gap-1.5">
-              <button
-                type="button"
-                onClick={() => setPostTab('x')}
-                className={`min-h-11 rounded-full px-4 text-[13px] font-medium transition ${
-                  postTab === 'x'
-                    ? 'bg-[#1D1D1D] text-[#F4F4F5]'
-                    : 'text-[#8E8E93] hover:text-[#F4F4F5]'
-                }`}
-              >
-                X
-              </button>
-              <button
-                type="button"
-                onClick={() => setPostTab('linkedin')}
-                className={`min-h-11 rounded-full px-4 text-[13px] font-medium transition ${
-                  postTab === 'linkedin'
-                    ? 'bg-[#1D1D1D] text-[#F4F4F5]'
-                    : 'text-[#8E8E93] hover:text-[#F4F4F5]'
-                }`}
-              >
-                LinkedIn
-              </button>
+            <div className="flex gap-1 p-1" style={{ background: 'var(--nz-surface-elevated)', borderRadius: 'var(--nz-radius-pill)' }}>
+              {(['x', 'linkedin'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setPostTab(t)}
+                  className="min-h-8 px-3.5 text-[12px] font-medium transition"
+                  style={{
+                    borderRadius: 'var(--nz-radius-pill)',
+                    background: postTab === t ? 'var(--nz-btn-primary-bg)' : 'transparent',
+                    color: postTab === t ? 'var(--nz-btn-primary-ink)' : 'var(--nz-ink-muted)',
+                  }}
+                >
+                  {t === 'x' ? 'X Post' : 'LinkedIn'}
+                </button>
+              ))}
             </div>
-            <span className="font-mono text-[13px] text-[#8E8E93]">
-              {postTab === 'x' ? `${editableX.length}/${MAX_X_CHARS}` : `${editableLi.length}`}
-            </span>
+
+            {postTab === 'x' ? (
+              <div className="flex items-center gap-2">
+                <span className="nz-mono text-[12px] tabular-nums" style={{ color: 'var(--nz-ink-muted)' }}>
+                  {MAX_X_CHARS - editableX.length}
+                </span>
+                <svg className="h-6 w-6 -rotate-90" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r={xRingR} fill="none" stroke="var(--nz-border)" strokeWidth="2" />
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r={xRingR}
+                    fill="none"
+                    stroke={xRatio > 0.9 ? 'var(--nz-accent)' : 'var(--nz-ink)'}
+                    strokeWidth="2"
+                    strokeDasharray={xRingC}
+                    strokeDashoffset={xRingC * (1 - xRatio)}
+                  />
+                </svg>
+              </div>
+            ) : (
+              <span className="nz-mono text-[12px] tabular-nums" style={{ color: 'var(--nz-ink-muted)' }}>
+                {editableLi.length} chars
+              </span>
+            )}
           </div>
 
           <textarea
@@ -489,15 +565,22 @@ export function ActionArtifactCard({
               postTab === 'x' ? setEditableX(e.target.value) : setEditableLi(e.target.value)
             }
             rows={postTab === 'x' ? 4 : 6}
-            className="w-full resize-none rounded-xl bg-[#1D1D1D] p-4 text-[15px] leading-[1.5] text-[#F4F4F5] outline-none"
+            className="w-full resize-none p-4 text-[15px] leading-[1.55] outline-none"
+            style={{
+              background: 'var(--nz-surface-elevated)',
+              color: 'var(--nz-ink)',
+              borderRadius: 'var(--nz-radius)',
+              border: '1px solid var(--nz-border)',
+            }}
           />
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => handleCopy(activeDraft)}
-              className="min-h-11 rounded-full bg-[#F4F4F5] px-5 text-[15px] font-medium text-[#0A0A0A] transition hover:opacity-90"
+              className="nz-btn-primary flex min-h-11 items-center gap-2 px-5 text-[14px] font-medium"
             >
+              {copied ? <Check className="h-4 w-4" strokeWidth={1.8} /> : <Copy className="h-4 w-4" strokeWidth={1.6} />}
               {copied ? 'Copied' : 'Copy post'}
             </button>
             {postTab === 'x' && (
@@ -505,8 +588,9 @@ export function ActionArtifactCard({
                 href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(editableX)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex min-h-11 items-center rounded-full px-3 text-[15px] font-medium text-[#8E8E93] transition hover:text-[#F4F4F5]"
+                className="nz-pill flex min-h-11 items-center gap-1.5 px-4 text-[14px] font-medium"
               >
+                <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.6} />
                 Open on X
               </a>
             )}
@@ -514,32 +598,35 @@ export function ActionArtifactCard({
         </div>
       )}
 
-      {/* Timer for Gym / Skill / General */}
+      {/* Focus Timer */}
       {(artifact.mode === 'gym' || artifact.mode === 'skill' || artifact.mode === 'general') && (
-        <div className="rounded-2xl bg-[#141414] p-5">
-          <FocusTimer
-            initialSeconds={
-              artifact.timerSeconds || (artifact.durationMinutes ? artifact.durationMinutes * 60 : 600)
-            }
-            workSeconds={artifact.workSeconds || 45}
-            restSeconds={artifact.restSeconds || 30}
-            enableWorkRest={artifact.mode === 'gym'}
-            onCompleteMove={onToggleComplete}
-            completed={completed}
-          />
-        </div>
+        <FocusTimer
+          initialSeconds={
+            artifact.timerSeconds || (artifact.durationMinutes ? artifact.durationMinutes * 60 : 600)
+          }
+          workSeconds={artifact.workSeconds || 45}
+          restSeconds={artifact.restSeconds || 30}
+          enableWorkRest={artifact.mode === 'gym'}
+          onCompleteMove={onToggleComplete}
+          completed={completed}
+          title={artifact.title}
+        />
       )}
 
-      {/* Quiet Bottom Action Row */}
-      <div className="flex flex-wrap items-center gap-2 pt-2">
+      {/* Bottom Action Dock */}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
         {canShrinkAgain && (
           <button
             type="button"
             onClick={handleShrink}
             disabled={shrinking}
-            className="flex min-h-11 items-center gap-2 rounded-full bg-[#141414] px-4 text-[13px] font-medium text-[#F4F4F5] transition hover:bg-[#1D1D1D] disabled:opacity-50"
+            className="nz-pill flex min-h-10 items-center gap-1.5 px-4 text-[13px] font-medium disabled:opacity-50"
           >
-            {shrinking && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.6} />}
+            {shrinking ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.6} />
+            ) : (
+              <Minimize2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+            )}
             {shrinking ? 'Shrinking' : 'Make it smaller'}
           </button>
         )}
@@ -549,25 +636,31 @@ export function ActionArtifactCard({
             type="button"
             onClick={() => setTranslateOpen((v) => !v)}
             disabled={translating}
-            className="flex min-h-11 items-center gap-2 rounded-full bg-[#141414] px-4 text-[13px] font-medium text-[#8E8E93] transition hover:bg-[#1D1D1D] hover:text-[#F4F4F5]"
+            className="nz-pill flex min-h-10 items-center gap-1.5 px-4 text-[13px] font-medium"
+            style={{ color: 'var(--nz-ink-muted)' }}
           >
-            {translating && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.6} />}
+            {translating ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.6} />
+            ) : (
+              <Languages className="h-3.5 w-3.5" strokeWidth={1.6} />
+            )}
             Translate
           </button>
 
           {translateOpen && (
             <>
               <div className="fixed inset-0 z-30" onClick={() => setTranslateOpen(false)} />
-              <div className="absolute bottom-12 left-0 z-40 max-h-64 w-52 overflow-y-auto rounded-2xl bg-[#141414] p-1.5">
+              <div className="nz-modal absolute bottom-12 left-0 z-40 max-h-64 w-56 overflow-y-auto p-1.5">
                 {languages.map((lang) => (
                   <button
                     key={lang.code}
                     type="button"
                     onClick={() => handlePickTranslate(lang.code)}
-                    className="flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px] font-normal text-[#8E8E93] transition hover:bg-[#1D1D1D] hover:text-[#F4F4F5]"
+                    className="flex min-h-10 w-full items-center justify-between px-3 text-left text-[13px] transition"
+                    style={{ borderRadius: 'var(--nz-radius)', color: 'var(--nz-ink-muted)' }}
                   >
                     <span>{lang.label}</span>
-                    <span className="text-[13px]">{lang.nativeLabel}</span>
+                    <span className="text-[12px]">{lang.nativeLabel}</span>
                   </button>
                 ))}
               </div>
@@ -575,27 +668,20 @@ export function ActionArtifactCard({
           )}
         </div>
 
-        {(artifact.mode === 'gym' || artifact.mode === 'skill' || artifact.mode === 'general') && (
-          <button
-            type="button"
-            onClick={onToggleComplete}
-            className="min-h-11 rounded-full px-3 text-[13px] font-medium text-[#8E8E93] transition hover:text-[#F4F4F5]"
-          >
-            {completed ? 'Completed' : 'Mark done'}
-          </button>
-        )}
-
         <button
           type="button"
-          onClick={() => setTraceOpen(true)}
-          className="ml-auto min-h-11 rounded-full px-3 text-[13px] font-medium text-[#8E8E93] transition hover:text-[#F4F4F5]"
+          onClick={onToggleComplete}
+          className={`ml-auto flex min-h-10 items-center gap-1.5 px-4 text-[13px] font-medium transition ${
+            completed ? 'nz-accent-badge' : 'nz-pill'
+          }`}
         >
-          How this ran
+          <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+          {completed ? 'Completed' : 'Mark done'}
         </button>
       </div>
 
       {translatedText && (
-        <div className="rounded-2xl bg-[#141414] p-4 text-[15px] leading-[1.5] text-[#F4F4F5]">
+        <div className="nz-surface p-4 text-[15px] leading-[1.55] animate-rise" style={{ color: 'var(--nz-ink)' }}>
           {translatedText}
         </div>
       )}
@@ -605,7 +691,6 @@ export function ActionArtifactCard({
         onClose={() => setTraceOpen(false)}
         diagnosis={diagnosis}
         trace={pipelineTrace}
-        totalCostInr={totalCostInr}
       />
     </div>
   );

@@ -6,7 +6,7 @@ Built solo for the **Sarvam AI Year-End Hackathon** (Resolution 05: Stop Procras
 | Link | Status |
 | :--- | :--- |
 | Live App | https://nudgezero-production.up.railway.app |
-| Demo Video | *Recording on Dec 28* |
+| Demo Video | *Final 16:9 / 4:5 / 9:16 renders ready for upload* |
 | Track | Resolution 05: Stop Procrastinating |
 | Sarvam APIs | **6 distinct products** wired end-to-end |
 | Languages | **10 Indian languages** + English and code-mix |

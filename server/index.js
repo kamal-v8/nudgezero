@@ -17,12 +17,21 @@ import {
   getMotionStats,
   getSessionById,
   getStorageEngine,
+  getTodaySpentInr,
   listSessions,
   restoreSessions,
   saveSession,
   toggleSessionComplete,
   updateSessionArtifact,
 } from './db.js';
+import {
+  checkRateLimit,
+  enforceSpendCaps,
+  getCachedDemo,
+  getShieldStatus,
+  makeDemoCacheKey,
+  setCachedDemo,
+} from './middleware/creditShield.js';
 import {
   GuardrailError,
   LIMITS,
@@ -47,6 +56,13 @@ if (!process.env.SARVAM_API_KEY) {
 
 const app = express();
 const PORT = Number(process.env.PORT || 3001);
+// Trust Railway / reverse proxy headers so per-IP rate limits see real client IPs
+app.set('trust proxy', 1);
+
+const nudgeLimit = checkRateLimit('nudge', { preLimit: 10, judgeLimit: 30, enforceCooldown: true });
+const bookLimit = checkRateLimit('books', { preLimit: 3, judgeLimit: 10, enforceCooldown: true });
+const utilityLimit = checkRateLimit('utility', { preLimit: 15, judgeLimit: 40 });
+const spendGuard = enforceSpendCaps(getTodaySpentInr);
 
 app.use(
   cors({
@@ -111,17 +127,51 @@ app.get('/api/languages', (_req, res) => {
   });
 });
 
-app.get('/api/credits', (_req, res) => {
-  res.json(getCreditSummary());
+function isAdminRequest(req) {
+  const configured = process.env.ADMIN_TOKEN?.trim();
+  if (configured) {
+    const provided = req.get('x-admin-token') || req.query?.token || '';
+    return provided === configured;
+  }
+  // If no ADMIN_TOKEN is configured, allow localhost only in non-production
+  const host = String(req.hostname || '').toLowerCase();
+  const isLocal = host === 'localhost' || host === '127.0.0.1';
+  return process.env.NODE_ENV !== 'production' && isLocal;
+}
+
+// Admin-only credit telemetry: never exposed publicly on Railway
+app.get('/api/credits', (req, res) => {
+  if (!isAdminRequest(req)) {
+    return res.status(403).json({ error: 'Private endpoint.' });
+  }
+  res.json({
+    ...getCreditSummary(),
+    todaySpentInr: getTodaySpentInr(),
+    shield: getShieldStatus(),
+  });
 });
 
 app.get('/api/stats', (_req, res) => {
   res.json(getMotionStats());
 });
 
+function sanitizeSessionForPublic(s) {
+  if (!s) return s;
+  const { estimatedCostInr: _c, ...rest } = s;
+  const cleanTrace = Array.isArray(rest.pipelineTrace)
+    ? rest.pipelineTrace.map(({ estimatedCostInr: _ec, ...t }) => t)
+    : [];
+  return { ...rest, pipelineTrace: cleanTrace };
+}
+
+function sanitizeTraceForPublic(trace) {
+  if (!Array.isArray(trace)) return [];
+  return trace.map(({ estimatedCostInr: _ec, ...t }) => t);
+}
+
 app.get('/api/sessions', (req, res) => {
   const limit = Math.min(50, Math.max(1, Number(req.query.limit || 20)));
-  res.json({ sessions: listSessions(limit) });
+  res.json({ sessions: listSessions(limit).map(sanitizeSessionForPublic) });
 });
 
 app.patch('/api/sessions/:id/complete', (req, res) => {
@@ -129,7 +179,7 @@ app.patch('/api/sessions/:id/complete', (req, res) => {
   const existing = getSessionById(id);
   if (!existing) return res.status(404).json({ error: 'Session not found.' });
   const updated = toggleSessionComplete(id, req.body?.completed !== false);
-  res.json({ session: updated, stats: getMotionStats() });
+  res.json({ session: sanitizeSessionForPublic(updated), stats: getMotionStats() });
 });
 
 app.delete('/api/sessions', (_req, res) => {
@@ -139,13 +189,13 @@ app.delete('/api/sessions', (_req, res) => {
 
 app.post('/api/sessions/restore', (req, res) => {
   const restored = restoreSessions(req.body?.backup || []);
-  res.json({ sessions: restored, stats: getMotionStats() });
+  res.json({ sessions: restored.map(sanitizeSessionForPublic), stats: getMotionStats() });
 });
 
 // Core NudgeZero Pipeline:
 // Voice (Saaras v4) OR Text -> Language ID -> Prism Diagnosis -> Sarvam 105B
 // -> Sarvam TTS -> SQLite persistence + per-step pipeline trace
-app.post('/api/nudge', audioUpload.single('audio'), async (req, res) => {
+app.post('/api/nudge', nudgeLimit, audioUpload.single('audio'), async (req, res) => {
   const pipelineTrace = [];
   try {
     const requestedLang = req.body?.languageCode || 'en-IN';
@@ -156,6 +206,20 @@ app.post('/api/nudge', audioUpload.single('audio'), async (req, res) => {
     const inputType = req.file ? 'voice' : 'text';
     let detectedLanguage = requestedLang;
     let totalCost = 0;
+
+    // Serve exact repeated built-in sample-pill clicks from cache (Rs 0!)
+    const demoKey = !req.file && generateAudio
+      ? makeDemoCacheKey({ text: transcript, languageCode: requestedLang, modeOverride })
+      : null;
+    const cachedDemo = getCachedDemo(demoKey);
+    if (cachedDemo) {
+      return res.json({ ...cachedDemo, stats: getMotionStats(), cached: true });
+    }
+
+    // Check daily + hard spend caps only when we are actually going to call Sarvam
+    let spendAllowed = false;
+    spendGuard(req, res, () => { spendAllowed = true; });
+    if (!spendAllowed) return;
 
     if (req.file) {
       const t0 = Date.now();
@@ -314,12 +378,12 @@ app.post('/api/nudge', audioUpload.single('audio'), async (req, res) => {
       estimatedCostInr: Number(totalCost.toFixed(4)),
     });
 
-    res.json({
-      session: saved,
+    const responsePayload = {
+      session: sanitizeSessionForPublic(saved),
       diagnosis,
       artifact: generated.artifact,
       spokenScript: generated.spokenScript,
-      pipelineTrace,
+      pipelineTrace: sanitizeTraceForPublic(pipelineTrace),
       audio: tts.audioBase64
         ? {
             base64: tts.audioBase64,
@@ -327,17 +391,17 @@ app.post('/api/nudge', audioUpload.single('audio'), async (req, res) => {
             providerLabel: tts.providerLabel,
           }
         : null,
-      estimatedCostInr: Number(totalCost.toFixed(4)),
-      credits: getCreditSummary(),
       stats: getMotionStats(),
-    });
+    };
+    if (demoKey) setCachedDemo(demoKey, responsePayload);
+    res.json(responsePayload);
   } catch (err) {
     handleError(res, err);
   }
 });
 
 // "Too Heavy? Shrink Again" endpoint -> cuts task down to a 2-minute ultra-minimal starter
-app.post('/api/nudge/shrink', async (req, res) => {
+app.post('/api/nudge/shrink', utilityLimit, spendGuard, async (req, res) => {
   try {
     const { sessionId, languageCode = 'en-IN', transcript = '', artifact = null, generateAudio = true } = req.body || {};
     const t0 = Date.now();
@@ -378,15 +442,13 @@ app.post('/api/nudge/shrink', async (req, res) => {
     }
 
     res.json({
-      session: updatedSession,
+      session: sanitizeSessionForPublic(updatedSession),
       artifact: shrunk.artifact,
       spokenScript: shrunk.spokenScript,
-      pipelineTrace: updatedSession?.pipelineTrace || trace,
+      pipelineTrace: sanitizeTraceForPublic(updatedSession?.pipelineTrace || trace),
       audio: tts.audioBase64
         ? { base64: tts.audioBase64, mimeType: tts.mimeType, providerLabel: tts.providerLabel }
         : null,
-      estimatedCostInr: Number(totalCost.toFixed(4)),
-      credits: getCreditSummary(),
     });
   } catch (err) {
     handleError(res, err);
@@ -494,23 +556,21 @@ async function runBookPipeline({ file, languageCode, note, generateAudio, onProg
   });
 
   return {
-    session: saved,
+    session: sanitizeSessionForPublic(saved),
     extracted: docResult.extracted,
     pagesProcessed: docResult.pagesProcessed,
     diagnosis,
     artifact: saved.artifact,
     spokenScript: generated.spokenScript,
-    pipelineTrace,
+    pipelineTrace: sanitizeTraceForPublic(pipelineTrace),
     audio: tts.audioBase64
       ? { base64: tts.audioBase64, mimeType: tts.mimeType, providerLabel: tts.providerLabel }
       : null,
-    estimatedCostInr: Number(totalCost.toFixed(4)),
-    credits: getCreditSummary(),
     stats: getMotionStats(),
   };
 }
 
-app.post('/api/books/analyze', docUpload.single('file'), async (req, res) => {
+app.post('/api/books/analyze', bookLimit, spendGuard, docUpload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
       throw new GuardrailError('Upload a book page photo (PNG/JPEG) or a PDF (max 3 pages).', 400, 'MISSING_FILE');
@@ -528,7 +588,7 @@ app.post('/api/books/analyze', docUpload.single('file'), async (req, res) => {
 });
 
 // SSE version of Books Mode for live step progress in the UI
-app.post('/api/books/analyze-stream', docUpload.single('file'), async (req, res) => {
+app.post('/api/books/analyze-stream', bookLimit, spendGuard, docUpload.single('file'), async (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
@@ -559,7 +619,7 @@ app.post('/api/books/analyze-stream', docUpload.single('file'), async (req, res)
 });
 
 // Books Mode active-recall check (text OR 15s spoken recall answer via Saaras v4)
-app.post('/api/books/recall', audioUpload.single('audio'), async (req, res) => {
+app.post('/api/books/recall', nudgeLimit, spendGuard, audioUpload.single('audio'), async (req, res) => {
   try {
     const languageCode = req.body?.languageCode || 'en-IN';
     const bookTitle = String(req.body?.bookTitle || '');
@@ -619,9 +679,7 @@ app.post('/api/books/recall', audioUpload.single('audio'), async (req, res) => {
     res.json({
       transcript: userAnswer,
       feedback,
-      trace,
-      estimatedCostInr: Number(totalCost.toFixed(4)),
-      credits: getCreditSummary(),
+      trace: sanitizeTraceForPublic(trace),
     });
   } catch (err) {
     handleError(res, err);
@@ -629,24 +687,26 @@ app.post('/api/books/recall', audioUpload.single('audio'), async (req, res) => {
 });
 
 // Translate any artifact text across the 10 Indian languages
-app.post('/api/translate', async (req, res) => {
+app.post('/api/translate', utilityLimit, spendGuard, async (req, res) => {
   try {
     const { text, sourceLanguageCode = 'auto', targetLanguageCode = 'hi-IN' } = req.body || {};
     if (!text) throw new GuardrailError('Missing text to translate.', 400, 'EMPTY_TEXT');
     const result = await translateText({ text, sourceLanguageCode, targetLanguageCode });
-    res.json({ ...result, credits: getCreditSummary() });
+    const { estimatedCostInr: _c, ...publicResult } = result;
+    res.json(publicResult);
   } catch (err) {
     handleError(res, err);
   }
 });
 
 // On-demand TTS playback
-app.post('/api/tts', async (req, res) => {
+app.post('/api/tts', utilityLimit, spendGuard, async (req, res) => {
   try {
     const { text, languageCode = 'en-IN', isBookRecap = false } = req.body || {};
     if (!text) throw new GuardrailError('Missing text for TTS.', 400, 'EMPTY_TEXT');
     const result = await synthesizeSpeech({ text, languageCode, isBookRecap });
-    res.json({ ...result, credits: getCreditSummary() });
+    const { estimatedCostInr: _c, ...publicResult } = result;
+    res.json(publicResult);
   } catch (err) {
     handleError(res, err);
   }

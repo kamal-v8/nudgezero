@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, ChevronDown, Globe } from 'lucide-react';
 import type { LanguageOption } from '../types';
 
 interface LanguagePillProps {
@@ -16,7 +16,6 @@ export function LanguagePill({
   align = 'right',
 }: LanguagePillProps) {
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -26,22 +25,26 @@ export function LanguagePill({
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const currentLabel =
+  const current =
     selected === 'auto'
-      ? 'Auto'
-      : languages.find((l) => l.code === selected)?.label || 'English';
+      ? { label: 'Auto mix', nativeLabel: '' }
+      : languages.find((l) => l.code === selected) || {
+          label: 'English',
+          nativeLabel: 'English',
+        };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="listbox"
-        className="flex min-h-11 items-center gap-1.5 rounded-full bg-[#141414] px-4 text-[13px] font-medium text-[#F4F4F5] transition hover:bg-[#1D1D1D]"
+        className="nz-pill flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-[13px] font-medium transition hover:opacity-90"
       >
-        <span>{currentLabel}</span>
-        <ChevronDown className="h-4 w-4 text-[#8E8E93]" strokeWidth={1.6} />
+        <Globe className="h-3.5 w-3.5" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.7} />
+        <span>{selected === 'auto' ? 'Auto mix' : current.nativeLabel || current.label}</span>
+        <ChevronDown className="h-3.5 w-3.5" style={{ color: 'var(--nz-ink-muted)' }} strokeWidth={1.6} />
       </button>
 
       {open && (
@@ -50,7 +53,7 @@ export function LanguagePill({
           <div
             role="listbox"
             aria-label="Language"
-            className={`absolute z-40 mt-2 max-h-80 w-56 overflow-y-auto rounded-2xl bg-[#141414] p-1.5 ${
+            className={`nz-modal absolute z-40 mt-2 max-h-80 w-60 overflow-y-auto p-1.5 ${
               align === 'right' ? 'right-0' : 'left-0'
             }`}
           >
@@ -62,16 +65,17 @@ export function LanguagePill({
                 onChange('auto');
                 setOpen(false);
               }}
-              className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px] font-normal transition ${
-                selected === 'auto'
-                  ? 'bg-[#1D1D1D] text-[#F4F4F5]'
-                  : 'text-[#8E8E93] hover:bg-[#1D1D1D] hover:text-[#F4F4F5]'
-              }`}
+              className="flex min-h-10 w-full items-center justify-between px-3 text-left text-[14px] transition"
+              style={{
+                borderRadius: 'var(--nz-radius)',
+                background: selected === 'auto' ? 'var(--nz-surface-elevated)' : 'transparent',
+                color: selected === 'auto' ? 'var(--nz-ink)' : 'var(--nz-ink-muted)',
+              }}
             >
-              <span>Auto</span>
-              {selected === 'auto' && <Check className="h-4 w-4 text-[#F4F4F5]" strokeWidth={1.6} />}
+              <span>Auto detect / code-mix</span>
+              {selected === 'auto' && <Check className="h-4 w-4" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.8} />}
             </button>
-            <div className="my-1 h-px bg-[#222222]" />
+            <div className="my-1.5 h-px" style={{ background: 'var(--nz-border)' }} />
             {languages.map((lang) => {
               const active = selected === lang.code;
               return (
@@ -84,14 +88,15 @@ export function LanguagePill({
                     onChange(lang.code);
                     setOpen(false);
                   }}
-                  className={`flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px] font-normal transition ${
-                    active
-                      ? 'bg-[#1D1D1D] text-[#F4F4F5]'
-                      : 'text-[#8E8E93] hover:bg-[#1D1D1D] hover:text-[#F4F4F5]'
-                  }`}
+                  className="flex min-h-10 w-full items-center justify-between px-3 text-left text-[14px] transition"
+                  style={{
+                    borderRadius: 'var(--nz-radius)',
+                    background: active ? 'var(--nz-surface-elevated)' : 'transparent',
+                    color: active ? 'var(--nz-ink)' : 'var(--nz-ink-muted)',
+                  }}
                 >
                   <span>{lang.label}</span>
-                  <span className="text-[13px] text-[#8E8E93]">{lang.nativeLabel}</span>
+                  <span className="text-[13px] opacity-80">{lang.nativeLabel}</span>
                 </button>
               );
             })}
