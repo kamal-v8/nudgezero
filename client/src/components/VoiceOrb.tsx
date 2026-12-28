@@ -11,6 +11,8 @@ interface VoiceOrbProps {
   onUserGesture?: () => void;
   onError: (msg: string) => void;
   onMicDenied?: () => void;
+  onRecordingChange?: (recording: boolean) => void;
+  energyRef?: React.MutableRefObject<number>;
 }
 
 function pickSupportedMimeType(): string {
@@ -36,6 +38,8 @@ export function VoiceOrb({
   onUserGesture,
   onError,
   onMicDenied,
+  onRecordingChange,
+  energyRef,
 }: VoiceOrbProps) {
   const [recording, setRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -51,10 +55,17 @@ export function VoiceOrb({
   const recordingRef = useRef(false);
   const processingRef = useRef(false);
   const designRef = useRef(design);
+  const energyOutRef = useRef(energyRef);
 
   recordingRef.current = recording;
   processingRef.current = isProcessing;
   designRef.current = design;
+  energyOutRef.current = energyRef;
+
+  useEffect(() => {
+    onRecordingChange?.(recording);
+    if (!recording && energyOutRef.current) energyOutRef.current.current = 0;
+  }, [recording, onRecordingChange]);
 
   function vibrate(ms: number | number[]) {
     try {
@@ -120,6 +131,7 @@ export function VoiceOrb({
         targetEnergy = Math.min(1, sum / timeData.length / 28);
       }
       smoothEnergy += (targetEnergy - smoothEnergy) * 0.16;
+      if (energyOutRef.current) energyOutRef.current.current = isRec ? smoothEnergy : 0;
 
       // Ambient halo (skipped for stark Swiss grid)
       if (d.orbStyle !== 'brutalist') {
@@ -457,7 +469,7 @@ export function VoiceOrb({
             {`00:${String(remainingSec).padStart(2, '0')} remaining, tap to finish`}
           </span>
         ) : (
-          'Tap to speak, up to 30 seconds in any language'
+          'Rant in any language'
         )}
       </p>
     </div>

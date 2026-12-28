@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Maximize2, Minimize2, RotateCcw } from 'lucide-react';
+import { GradientBackdrop } from './GradientBackdrop';
 
 interface FocusTimerProps {
   initialSeconds: number;
@@ -109,8 +111,8 @@ export function FocusTimer({
               ))}
             </div>
           ) : (
-            <span className="text-[12px] font-medium" style={{ color: 'var(--nz-ink-muted)' }}>
-              {running ? 'In motion' : remaining === 0 ? 'Time complete' : 'Focus timer'}
+            <span className="min-h-4 text-[12px] font-medium" style={{ color: 'var(--nz-ink-muted)' }}>
+              {running ? 'Running' : remaining === 0 ? 'Time complete' : ''}
             </span>
           )}
 
@@ -189,21 +191,27 @@ export function FocusTimer({
         </div>
       </div>
 
-      {focusOverlay && (
-        <div className="nz-canvas fixed inset-0 z-50 flex flex-col items-center justify-center p-6 animate-rise">
+      {focusOverlay && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Focus mode"
+          className="nz-canvas fixed inset-0 z-[60] flex flex-col items-center justify-center p-6 animate-rise"
+        >
+          <GradientBackdrop active={focusOverlay} variant="silk" opacity={0.52} />
           <button
             type="button"
             onClick={() => setFocusOverlay(false)}
             aria-label="Exit focus mode"
-            className="nz-pill absolute right-6 top-6 flex h-11 items-center gap-2 px-4 text-[13px] font-medium"
+            className="nz-pill absolute right-6 top-6 z-10 flex h-11 items-center gap-2 px-4 text-[13px] font-medium"
           >
             <Minimize2 className="h-3.5 w-3.5" strokeWidth={1.6} />
             Exit
           </button>
 
-          <p className="text-[13px]" style={{ color: 'var(--nz-ink-muted)' }}>{title}</p>
+          <p className="relative z-10 text-[13px]" style={{ color: 'var(--nz-ink-muted)' }}>{title}</p>
 
-          <div className="relative my-8 flex h-[232px] w-[232px] items-center justify-center">
+          <div className="relative z-10 my-8 flex h-[232px] w-[232px] items-center justify-center">
             <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 220 220">
               <circle
                 cx="110"
@@ -232,7 +240,7 @@ export function FocusTimer({
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="relative z-10 flex items-center gap-3">
             <button
               type="button"
               onClick={() => {
@@ -261,7 +269,8 @@ export function FocusTimer({
               {running ? 'Pause' : remaining === 0 ? 'Done' : 'Start focus'}
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

@@ -8,20 +8,20 @@ Built solo for the **Sarvam AI Year-End Hackathon** (Resolution 05: Stop Procras
 | Live App | https://nudgezero-production.up.railway.app |
 | Demo Video | [Watch on YouTube](https://youtu.be/coOXJLTJc7k) |
 | Track | Resolution 05: Stop Procrastinating |
-| Sarvam APIs | **6 distinct products** wired end-to-end |
+| Sarvam APIs | **7 distinct products** wired end-to-end |
 | Languages | **10 Indian languages** + English and code-mix |
 
 ---
 
 ## Screenshots
 
-| Speak (Idle) | Speak (Recording) |
+| Speak (Matte Obsidian) | Speak (Aurora WebGL Ribbon) |
 | :---: | :---: |
-| ![Speak View](docs/screenshots/speak.png) | ![Recording View](docs/screenshots/recording.png) |
+| ![Speak View](docs/screenshots/speak.png) | ![Aurora WebGL View](docs/screenshots/aurora.png) |
 
-| Move (Execution) | Settings (Engine & Credits) |
-| :---: | :---: |
-| ![Move View](docs/screenshots/move.png) | ![Settings View](docs/screenshots/settings.png) |
+| Move (Execution & Recall) |
+| :---: |
+| ![Move View](docs/screenshots/move.png) |
 
 ---
 
@@ -38,7 +38,7 @@ NudgeZero replaces guilt-inducing streak trackers with a calm, voice-first loop 
 
 ---
 
-## Architecture and 6-API Sarvam Pipeline
+## Architecture and 7-API Sarvam Pipeline
 
 ```mermaid
 flowchart LR
@@ -48,10 +48,12 @@ flowchart LR
     S --> L
     L --> T["Sarvam Translate (Indic to EN)"]
     T --> P["Sarvam Prism (Blocker + Shrink)"]
+    T --> E["EmbeddingGemma 2 (Memory Match)"]
     D --> P
-    P --> G["Sarvam 105B (Action Card + Script)"]
+    P --> G["Sarvam 105B (Plan / Clarify / Refine)"]
+    E --> G
     G --> V["Sarvam TTS (Spoken Nudge)"]
-    G --> O["Move View (Checklist / Timer / Draft)"]
+    G --> O["Move View (Checklist / Timer / Talk Back)"]
     V --> O
 ```
 
@@ -60,9 +62,10 @@ flowchart LR
 | Product | Module | Responsibility | Observed Latency | Est. Cost |
 | :--- | :--- | :--- | :--- | :--- |
 | **Saaras v4** | `server/services/sarvam/saaras.js` | Voice codemix transcription (30s REST cap, cross-browser MIME normalization) | 700 to 1,000 ms | Rs 0.49 / min |
-| **Mayura / Sarvam Translate** | `server/services/sarvam/translate.js` | Runs inside `/api/nudge`: language ID (`/text-lid`) + Indic-to-English normalization before Prism + on-demand 10-language translation (`mode: formal`) | 799 to 1,256 ms | Rs 2 / 1K chars (LID Rs 0.35 / 1K) |
+| **Mayura / Sarvam Translate** | `server/services/sarvam/translate.js` | Runs inside `/api/nudge`: language ID (`/text-lid`) + Indic-to-English normalization before Prism + on-demand 10-language translation (`mode: formal`, auto-LID resolution) | 799 to 1,256 ms | Rs 2 / 1K chars (LID Rs 0.35 / 1K) |
 | **Sarvam Prism** | `server/services/sarvam/prism.js` | Single batched call returning `blocker_type`, `mode`, `should_shrink`, and `friction_score` probabilities | 140 to 182 ms | Rs 4 / 1M in, Rs 0 out |
-| **Sarvam 105B** | `server/services/sarvam/llm105b.js` | Strict JSON artifact generation, 2-minute shrink, and active-recall evaluation (`reasoning_effort: null` prevents empty content) | 594 to 699 ms | Rs 10 in / Rs 25 out per 1M |
+| **EmbeddingGemma 2** | `server/services/sarvam/embeddings.js` | Semantic memory recall (`POST /v2/embeddings`, 256d client-truncated unit vectors) resurfacing past similar moves & completed wins | ~200 to 400 ms | Rs 2 / 1M in, Rs 0 out |
+| **Sarvam 105B** | `server/services/sarvam/llm105b.js` | Deep JSON plans, smart clarifying chips (`/api/nudge/clarify`), multi-turn **Talk back** adjuster (`/api/nudge/refine`), 2-min shrink, and active-recall evaluation (`reasoning_effort: null`) | 594 to 699 ms | Rs 10 in / Rs 25 out per 1M |
 | **Document AI** | `server/services/sarvam/documentAi.js` | Books Mode structured extraction (3-page cap, >=5s polling, SSE live progress) | 5 to 15 s (async) | Rs 1 / page (basic) |
 | **Sarvam TTS** | `server/services/sarvam/tts.js` | Env-configured voice synthesis (`SARVAM_TTS_MODEL`, public fallback `bulbul:v4-flash`) | 400 to 900 ms | Rs 2 / 1K chars |
 

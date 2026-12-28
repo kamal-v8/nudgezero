@@ -12,10 +12,12 @@ import { DESIGN_MAP, DESIGNS, resolveDesignId, type DesignId } from './designs';
 import { ActionArtifactCard } from './components/ActionArtifactCard';
 import { BookPageUploader } from './components/BookPageUploader';
 import { DesignStudio } from './components/DesignStudio';
+import { GradientBackdrop } from './components/GradientBackdrop';
 import { LanguagePill } from './components/LanguagePill';
 import { QuickPalette, type PaletteSample } from './components/QuickPalette';
 import { VoiceOrb } from './components/VoiceOrb';
 import type {
+  ClarifyQuestion,
   LanguageOption,
   MotionStats,
   NudgeResponse,
@@ -73,7 +75,8 @@ const ENGINE_SERVICES = [
   { name: 'Saaras v4', role: 'Speech-to-text across 23 languages' },
   { name: 'Mayura Translate', role: 'Language ID and Indic normalization' },
   { name: 'Sarvam Prism', role: 'Calibrated blocker diagnosis' },
-  { name: 'Sarvam 105B', role: 'Action plans and recall checks' },
+  { name: 'EmbeddingGemma 2', role: 'Semantic memory of past wins' },
+  { name: 'Sarvam 105B', role: 'Tailored plans, follow-ups, recall checks' },
   { name: 'Document AI', role: 'Book page extraction' },
   { name: 'Sarvam TTS', role: 'Natural voice nudges' },
 ];
@@ -83,6 +86,17 @@ const SAMPLE_LANG_SHORT: Record<string, string> = {
   'hi-IN': 'Hindi',
   'ta-IN': 'Tamil',
   'en-IN': 'English',
+};
+
+const GRADIENT_PALETTES: Record<DesignId, [string, string, string, string, string, string]> = {
+  obsidian: ['#0B0B0D', '#24110B', '#8A2C12', '#E96C2F', '#F5B994', '#0B0B0D'],
+  editorial: ['#F6F1E7', '#EFE0CF', '#D26E47', '#BD4A28', '#F8DFCC', '#F6F1E7'],
+  hardware: ['#E7E5DE', '#F5D5C4', '#F2541B', '#C93D0B', '#FFE8D8', '#E7E5DE'],
+  swiss: ['#F4F4F0', '#F0CFCB', '#D92027', '#9A1318', '#FFD7D4', '#F4F4F0'],
+  wabisabi: ['#F4F1EA', '#DCE3D8', '#7C9074', '#5E7059', '#EFF3EB', '#F4F1EA'],
+  aurora: ['#060710', '#0C1E42', '#1F4BFF', '#38BDF8', '#34D399', '#060710'],
+  monolith: ['#0A0806', '#21180E', '#8F6A29', '#D4A853', '#F5E4B8', '#0A0806'],
+  terminal: ['#060B08', '#0D2618', '#15803D', '#4ADE80', '#CCFCE0', '#060B08'],
 };
 
 function getInitialTab(): TabId {
@@ -136,10 +150,15 @@ export default function App() {
   const [undoBackup, setUndoBackup] = useState<NudgeSession[] | null>(null);
   const [rawBackup, setRawBackup] = useState<unknown[] | null>(null);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [isMicRecording, setIsMicRecording] = useState(false);
+  const [clarifying, setClarifying] = useState(false);
+  const [clarifyQuestions, setClarifyQuestions] = useState<ClarifyQuestion[]>([]);
+  const [clarifyAnswers, setClarifyAnswers] = useState<Record<string, string>>({});
 
   const textInputRef = useRef<HTMLInputElement | null>(null);
   const audioUnlockedRef = useRef(false);
   const undoTimerRef = useRef<number | null>(null);
+  const micEnergyRef = useRef(0);
 
   const design = DESIGN_MAP[designId];
   const isSwiss = designId === 'swiss';
@@ -287,7 +306,7 @@ export default function App() {
     await submitNudge(form);
   }
 
-  async function handleTextSubmit(e?: React.FormEvent) {
+  async function handleTextSubmit(e?: React.FormEvent, withAnswers?: Record<string, string>) {
     e?.preventDefault();
     unlockAudio();
     if (!rantText.trim() || loading) return;
@@ -295,7 +314,78 @@ export default function App() {
     form.append('text', rantText.trim());
     form.append('languageCode', selectedLang);
     form.append('modeOverride', modeOverride);
+    if (withAnswers && Object.keys(withAnswers).length > 0) {
+      form.append('contextAnswers', JSON.stringify(withAnswers));
+    }
+    setClarifyQuestions([]);
+    setClarifyAnswers({});
     await submitNudge(form);
+  }
+
+  async function handleAskClarify() {
+    unlockAudio();
+    if (!rantText.trim() || clarifying || loading) return;
+    setError(null);
+    setClarifying(true);
+    try {
+      const res = await fetch('/api/nudge/clarify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: rantText.trim(),
+          modeOverride,
+          languageCode: selectedLang,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not generate follow-up questions.');
+      const qs = Array.isArray(data.questions) ? data.questions : [];
+      if (qs.length === 0) {
+        await handleTextSubmit();
+        return;
+      }
+      setClarifyQuestions(qs);
+      setClarifyAnswers({});
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load follow-up questions.');
+    } finally {
+      setClarifying(false);
+    }
+  }
+
+  async function handleRefinePlan(payload: { instruction?: string; audioBlob?: Blob; durationSec?: number }) {
+    if (!current) return;
+    const form = new FormData();
+    form.append('sessionId', String(current.session.id));
+    form.append('languageCode', current.session.languageCode);
+    form.append('transcript', current.session.transcript);
+    form.append('artifact', JSON.stringify(current.artifact));
+    if (payload.audioBlob) {
+      const ext = payload.audioBlob.type.includes('mp4') ? 'mp4' : 'webm';
+      form.append('audio', payload.audioBlob, `adjust.${ext}`);
+      form.append('durationSec', String((payload.durationSec || 5).toFixed(1)));
+    } else if (payload.instruction) {
+      form.append('instruction', payload.instruction);
+    }
+    const res = await fetch('/api/nudge/refine', { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not update the plan.');
+    setCurrent({
+      ...current,
+      session: data.session || current.session,
+      artifact: data.artifact,
+      spokenScript: data.spokenScript,
+      pipelineTrace: data.pipelineTrace || current.pipelineTrace,
+      audio: data.audio || current.audio,
+    });
+    if (data.session) {
+      setSessions((prev) => prev.map((s) => (s.id === data.session.id ? data.session : s)));
+    }
+  }
+
+  function handleOpenMemory(id: number) {
+    const found = sessions.find((s) => s.id === id);
+    if (found) openSession(found);
   }
 
   async function handleSample(sample: PaletteSample) {
@@ -456,12 +546,27 @@ export default function App() {
   const langLabel = (code: string) =>
     languages.find((l) => l.code === code)?.label || code;
 
+  const showShader = isMicRecording || loading || designId === 'aurora';
+
   return (
-    <div className="nz-canvas flex min-h-dvh flex-col">
+    <div className="nz-canvas relative flex min-h-dvh flex-col">
+      {/* Live WebGL OKLab shader: matte rest on Obsidian; blooms when mic is active, loading, or on Aurora */}
+      <GradientBackdrop
+        active={showShader}
+        energyRef={micEnergyRef}
+        colors={GRADIENT_PALETTES[designId]}
+        variant={designId === 'aurora' ? 'ribbon' : 'silk'}
+        opacity={designId === 'aurora' ? 0.56 : 0.68}
+      />
+
       {/* Calm Single-Line Top Bar (replaces SaaS sidebar & floating theme pill) */}
       <header
         className="sticky top-0 z-30 border-b"
-        style={{ background: 'var(--nz-bg)', borderColor: 'var(--nz-border)' }}
+        style={{
+          background: showShader ? 'color-mix(in srgb, var(--nz-bg) 82%, transparent)' : 'var(--nz-bg)',
+          backdropFilter: showShader ? 'blur(12px)' : undefined,
+          borderColor: 'var(--nz-border)',
+        }}
       >
         <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-4 px-5 sm:px-8">
           <button
@@ -499,27 +604,6 @@ export default function App() {
             </span>
           </button>
 
-          <nav className="hidden h-full items-center gap-7 lg:flex" aria-label="Primary">
-            {navItems.map((item) => {
-              const active = tab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => goToTab(item.id)}
-                  aria-current={active ? 'page' : undefined}
-                  className="flex h-full items-center border-b-[1.5px] text-[13px] font-medium transition-colors duration-150"
-                  style={{
-                    borderColor: active ? 'var(--nz-accent)' : 'transparent',
-                    color: active ? 'var(--nz-ink)' : 'var(--nz-ink-muted)',
-                  }}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
-
           <div className="flex shrink-0 items-center gap-2">
             <LanguagePill
               languages={languages}
@@ -531,7 +615,7 @@ export default function App() {
               onClick={() => setStudioOpen(true)}
               aria-label="Open Design Studio"
               title="Switch design edition"
-              className="hidden h-9 w-9 items-center justify-center rounded-full border transition-colors duration-150 hover:bg-[var(--nz-surface-hover)] lg:flex"
+              className="flex h-9 w-9 items-center justify-center rounded-full border transition-colors duration-150 hover:bg-[var(--nz-surface-hover)]"
               style={{ color: 'var(--nz-ink)', borderColor: 'var(--nz-border)' }}
             >
               <Palette className="h-4 w-4" strokeWidth={1.6} />
@@ -540,28 +624,31 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Single-Column Stage */}
-      <main className="flex w-full flex-1 flex-col pb-24 lg:pb-10">
-        <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col px-5 pt-6 sm:px-6 lg:pt-10">
+      {/* Main Single-Column Stage (no z-index so child fixed modals stack above z-30 header/nav) */}
+      <main className="relative flex w-full flex-1 flex-col pb-24 lg:pb-24">
+        <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col px-5 pt-5 sm:px-6 lg:pt-7">
           {/* TAB 1: SPEAK */}
           {tab === 'speak' && (
-            <section className="flex flex-1 flex-col justify-between gap-7">
-              <div className="text-center">
+            <section className="flex flex-1 flex-col justify-between gap-4">
+              <div className="space-y-2 text-center">
                 <h1
-                  className="nz-display text-[30px] leading-[1.08] sm:text-[42px]"
+                  className="nz-display text-[32px] leading-[1.06] sm:text-[44px]"
                   style={{ color: 'var(--nz-ink)' }}
                 >
                   {designId === 'swiss'
-                    ? 'Start the task.'
+                    ? 'STOP STALLING. START NOW.'
                     : designId === 'hardware'
-                    ? 'Voice input ready.'
+                    ? 'Rant. Diagnose. Execute.'
                     : designId === 'wabisabi'
-                    ? 'What rests unfinished?'
-                    : 'What are you putting off?'}
+                    ? 'Speak it. Begin small.'
+                    : 'Rant it out. Move in ten.'}
                 </h1>
+                <p className="text-[13.5px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                  Voice to blocker diagnosis, tailored plan, and spoken coach
+                </p>
               </div>
 
-              <div className="flex flex-col items-center gap-6">
+              <div className="flex flex-col items-center gap-4">
                 <div className="no-scrollbar flex max-w-full items-center gap-5 overflow-x-auto px-1">
                   {MODES.map((m) => {
                     const active = modeOverride === m.id;
@@ -588,6 +675,8 @@ export default function App() {
                   isProcessing={loading}
                   onUserGesture={unlockAudio}
                   onAudioReady={handleAudioReady}
+                  onRecordingChange={setIsMicRecording}
+                  energyRef={micEnergyRef}
                   onError={(msg) => setError(msg)}
                   onMicDenied={() => {
                     setMicStatus('denied');
@@ -628,8 +717,69 @@ export default function App() {
                   </div>
                 )}
 
+                {clarifyQuestions.length > 0 && (
+                  <div className="nz-surface space-y-4 p-4">
+                    <div className="space-y-3">
+                      {clarifyQuestions.map((q) => (
+                        <div key={q.key} className="space-y-1.5">
+                          <p className="text-[12.5px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+                            {q.label}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {q.options.map((opt) => {
+                              const picked = clarifyAnswers[q.key] === opt;
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  onClick={() =>
+                                    setClarifyAnswers((prev) => ({
+                                      ...prev,
+                                      [q.key]: opt,
+                                    }))
+                                  }
+                                  className="min-h-8 px-3 text-[12.5px] font-medium transition"
+                                  style={{
+                                    borderRadius: 'var(--nz-radius-pill)',
+                                    background: picked ? 'var(--nz-btn-primary-bg)' : 'var(--nz-surface-elevated)',
+                                    color: picked ? 'var(--nz-btn-primary-ink)' : 'var(--nz-ink-muted)',
+                                    border: `1px solid ${picked ? 'transparent' : 'var(--nz-border)'}`,
+                                  }}
+                                >
+                                  {opt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleTextSubmit(undefined, clarifyAnswers)}
+                        disabled={loading}
+                        className="nz-btn-primary min-h-9 px-4 text-[13px] font-medium"
+                      >
+                        Build tailored plan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClarifyQuestions([]);
+                          setClarifyAnswers({});
+                        }}
+                        className="min-h-9 px-3 text-[12.5px]"
+                        style={{ color: 'var(--nz-ink-muted)' }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <form
-                  onSubmit={handleTextSubmit}
+                  onSubmit={(e) => handleTextSubmit(e)}
                   className="nz-surface flex items-center gap-1 p-1.5 pl-5"
                   style={{ borderRadius: 'var(--nz-radius-pill)' }}
                 >
@@ -637,11 +787,31 @@ export default function App() {
                     ref={textInputRef}
                     type="text"
                     value={rantText}
-                    onChange={(e) => setRantText(e.target.value)}
+                    onChange={(e) => {
+                      setRantText(e.target.value);
+                      if (clarifyQuestions.length > 0) {
+                        setClarifyQuestions([]);
+                        setClarifyAnswers({});
+                      }
+                    }}
                     placeholder="Type what you are avoiding"
                     className="min-h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
                     style={{ color: 'var(--nz-ink)' }}
                   />
+                  {rantText.trim().length > 2 && clarifyQuestions.length === 0 && (
+                    <button
+                      type="button"
+                      disabled={clarifying || loading}
+                      onClick={handleAskClarify}
+                      className="shrink-0 rounded-full px-2.5 py-1.5 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-40"
+                      style={{
+                        background: 'var(--nz-surface-elevated)',
+                        color: 'var(--nz-ink-muted)',
+                      }}
+                    >
+                      {clarifying ? '...' : 'Ask me'}
+                    </button>
+                  )}
                   <BookPageUploader
                     compact
                     disabled={loading}
@@ -661,33 +831,8 @@ export default function App() {
                   </button>
                 </form>
 
-                {/* Quiet Editorial Index — hairline rows, zero rounded icon-box soup */}
+                {/* Sample Prompts — clean hairline index (Resume history removed from home) */}
                 <div className="divide-y border-t border-b" style={{ borderColor: 'var(--nz-border)' }}>
-                  {!loading && sessions.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => openSession(sessions[0])}
-                      className="nz-row group flex min-h-12 w-full items-center justify-between gap-4 px-1 py-2.5 text-left"
-                      style={{ borderColor: 'var(--nz-border)' }}
-                    >
-                      <div className="flex min-w-0 items-baseline gap-2.5">
-                        <span className="shrink-0 text-[12px] font-medium" style={{ color: 'var(--nz-accent-text)' }}>
-                          Resume
-                        </span>{' '}
-                        <span
-                          className="truncate text-[14px] font-medium tracking-[-0.01em]"
-                          style={{ color: 'var(--nz-ink)' }}
-                        >
-                          {sessions[0].artifact?.title || sessions[0].transcript}
-                        </span>
-                      </div>
-                      <span className="flex shrink-0 items-center gap-1.5 text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
-                        <span className="capitalize">{sessions[0].diagnosis.mode}</span>
-                        <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.6} />
-                      </span>
-                    </button>
-                  )}
-
                   {SAMPLES.map((sample) => (
                     <button
                       key={sample.id}
@@ -714,14 +859,17 @@ export default function App() {
           {tab === 'move' && (
             <section className="flex flex-1 flex-col">
               {loading ? (
-                <div className="space-y-5 pt-4" aria-busy="true" aria-label="Loading next move">
-                  <div className="flex gap-2">
-                    <div className="skeleton-shimmer h-7 w-28 rounded-full" />
-                    <div className="skeleton-shimmer h-7 w-20 rounded-full" />
+                <div className="space-y-5" aria-busy="true" aria-label="Loading next move">
+                  <div className="flex items-center gap-2">
+                    <div className="skeleton-shimmer h-6 w-32 rounded-full" />
+                    <div className="skeleton-shimmer h-5 w-16 rounded" />
+                    <div className="skeleton-shimmer ml-auto h-6 w-20 rounded-full" />
                   </div>
-                  <div className="skeleton-shimmer h-12 w-3/4 rounded-xl" />
-                  <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
-                  <div className="skeleton-shimmer h-44 w-full rounded-2xl" />
+                  <div className="skeleton-shimmer h-10 w-2/3 rounded-lg" />
+                  <div className="skeleton-shimmer h-[104px] w-full" style={{ borderRadius: 'var(--nz-radius)' }} />
+                  <div className="skeleton-shimmer h-[68px] w-full" style={{ borderRadius: 'var(--nz-radius)' }} />
+                  <div className="skeleton-shimmer h-[180px] w-full" style={{ borderRadius: 'var(--nz-radius)' }} />
+                  <div className="skeleton-shimmer h-[112px] w-full" style={{ borderRadius: 'var(--nz-radius)' }} />
                 </div>
               ) : current ? (
                 <ActionArtifactCard
@@ -731,37 +879,26 @@ export default function App() {
                   audio={current.audio}
                   pipelineTrace={current.pipelineTrace || current.session.pipelineTrace || []}
                   languages={languages}
+                  memoryMatch={current.memoryMatch || null}
                   completed={current.session.completed}
                   autoPlay={autoPlay}
                   onToggleComplete={handleToggleComplete}
                   onTranslate={handleTranslate}
                   onShrinkFurther={handleShrinkFurther}
+                  onRefinePlan={handleRefinePlan}
+                  onOpenMemory={handleOpenMemory}
                   onCheckRecall={handleCheckRecall}
                   onUserGesture={unlockAudio}
                 />
               ) : (
-                <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center animate-rise">
-                  <div className="relative flex h-24 w-24 items-center justify-center">
-                    <div
-                      className="animate-breathe absolute inset-0 rounded-full"
-                      style={{ background: 'var(--nz-accent-soft)' }}
-                    />
-                    <div className="nz-surface relative flex h-14 w-14 items-center justify-center rounded-full">
-                      <Play className="h-5 w-5 translate-x-[1px]" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <h1 className="nz-display text-[34px] leading-[1.1]" style={{ color: 'var(--nz-ink)' }}>
-                      Nothing waiting for you
-                    </h1>
-                    <p className="max-w-sm text-[15px]" style={{ color: 'var(--nz-ink-muted)' }}>
-                      Speak or type a blocker to turn it into one calm, doable move.
-                    </p>
-                  </div>
+                <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
+                  <h1 className="nz-display text-[28px] leading-[1.12] sm:text-[32px]" style={{ color: 'var(--nz-ink)' }}>
+                    No active move
+                  </h1>
                   <button
                     type="button"
                     onClick={() => goToTab('speak')}
-                    className="nz-btn-primary mt-1 min-h-11 px-6 text-[14px] font-medium"
+                    className="nz-btn-primary min-h-11 px-6 text-[14px] font-medium"
                   >
                     Start speaking
                   </button>
@@ -774,14 +911,9 @@ export default function App() {
           {tab === 'history' && (
             <section className="space-y-6">
               <div className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <h1 className="nz-display text-[28px] leading-[1.12] sm:text-[32px]" style={{ color: 'var(--nz-ink)' }}>
-                    History
-                  </h1>
-                  <p className="mt-1 text-[14px]" style={{ color: 'var(--nz-ink-muted)' }}>
-                    Proof of motion, without broken streaks or guilt.
-                  </p>
-                </div>
+                <h1 className="nz-display text-[28px] leading-[1.12] sm:text-[32px]" style={{ color: 'var(--nz-ink)' }}>
+                  History
+                </h1>
                 <div className="nz-surface flex items-center gap-5 px-5 py-3">
                   <div>
                     <p className="nz-mono text-[22px] leading-none tabular-nums" style={{ color: 'var(--nz-ink)' }}>
@@ -802,10 +934,15 @@ export default function App() {
               {sessions.length > 0 ? (
                 <div className="nz-surface divide-y overflow-hidden" style={{ borderColor: 'var(--nz-border)' }}>
                   {sessions.map((s) => (
-                    <button
+                    <a
                       key={s.id}
-                      type="button"
-                      onClick={() => openSession(s)}
+                      href={`?tab=move&design=${designId}`}
+                      onClick={(e) => {
+                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+                          e.preventDefault();
+                          openSession(s);
+                        }
+                      }}
                       className="nz-row group flex min-h-16 w-full items-center justify-between gap-4 px-5 py-3.5 text-left"
                       style={{ borderColor: 'var(--nz-border)' }}
                     >
@@ -827,15 +964,12 @@ export default function App() {
                       <div className="flex shrink-0 items-center gap-3">
                         <ChevronRight className="h-4 w-4 transition group-hover:translate-x-0.5" style={{ color: 'var(--nz-ink-muted)' }} strokeWidth={1.6} />
                       </div>
-                    </button>
+                    </a>
                   ))}
                 </div>
               ) : (
                 <div className="nz-surface p-10 text-center">
                   <p className="text-[15px]" style={{ color: 'var(--nz-ink)' }}>No moves saved yet</p>
-                  <p className="mt-1 text-[13px]" style={{ color: 'var(--nz-ink-muted)' }}>
-                    Completed and recent moves will appear here.
-                  </p>
                 </div>
               )}
             </section>
@@ -850,14 +984,9 @@ export default function App() {
 
               {/* Design Edition Picker inside Settings too */}
               <div className="nz-surface space-y-3 p-5">
-                <div>
-                  <p className="text-[15px] font-medium" style={{ color: 'var(--nz-ink)' }}>
-                    Design edition
-                  </p>
-                  <p className="text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
-                    {DESIGNS.length} distinct live interfaces. Switch anytime.
-                  </p>
-                </div>
+                <p className="text-[15px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+                  Design edition
+                </p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {DESIGNS.map((d) => {
                     const active = d.id === designId;
@@ -893,12 +1022,7 @@ export default function App() {
 
               {/* 10 Indian Languages 4x3 Grid */}
               <div className="nz-surface space-y-3 p-5">
-                <div>
-                  <p className="text-[15px] font-medium" style={{ color: 'var(--nz-ink)' }}>Language</p>
-                  <p className="text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
-                    10 Indian languages plus English and code-mix
-                  </p>
-                </div>
+                <p className="text-[15px] font-medium" style={{ color: 'var(--nz-ink)' }}>Language</p>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                     <button
                       type="button"
@@ -940,14 +1064,9 @@ export default function App() {
               {/* Audio & Mic */}
               <div className="nz-surface divide-y px-5" style={{ borderColor: 'var(--nz-border)' }}>
                 <div className="flex min-h-16 items-center justify-between gap-4 py-3">
-                  <div>
-                    <p className="text-[15px] font-medium" style={{ color: 'var(--nz-ink)' }}>
-                      Auto-play voice nudges
-                    </p>
-                    <p className="text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
-                      Play spoken audio when a move is ready
-                    </p>
-                  </div>
+                  <p className="text-[15px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+                    Auto-play voice nudges
+                  </p>
                   <button
                     type="button"
                     role="switch"
@@ -1028,10 +1147,18 @@ export default function App() {
         </div>
       </main>
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* Floating X/Twitter-style Bottom Pill Dock (Desktop + Mobile) */}
       <nav
         aria-label="Primary"
-        className="nz-bottom-nav fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t lg:hidden"
+        className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 p-1.5 sm:bottom-5"
+        style={{
+          background: 'color-mix(in srgb, var(--nz-surface-solid) 88%, transparent)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          border: '1px solid var(--nz-border-strong)',
+          borderRadius: 'var(--nz-radius-pill)',
+          boxShadow: 'var(--nz-shadow)',
+        }}
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -1042,23 +1169,17 @@ export default function App() {
               type="button"
               onClick={() => goToTab(item.id)}
               aria-current={active ? 'page' : undefined}
-              className="flex min-h-11 min-w-16 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition"
+              aria-label={item.label}
+              title={item.label}
+              className="flex h-12 w-12 items-center justify-center transition duration-150 sm:h-11 sm:w-auto sm:gap-2 sm:px-4"
               style={{
-                color: active
-                  ? isSwiss
-                    ? '#ffffff'
-                    : 'var(--nz-ink)'
-                  : isSwiss
-                  ? '#a8a8a0'
-                  : 'var(--nz-ink-muted)',
+                borderRadius: 'var(--nz-radius-pill)',
+                background: active ? 'var(--nz-btn-primary-bg)' : 'transparent',
+                color: active ? 'var(--nz-btn-primary-ink)' : 'var(--nz-ink-muted)',
               }}
             >
-              <Icon
-                className="h-5 w-5"
-                style={active ? { color: 'var(--nz-accent)' } : undefined}
-                strokeWidth={1.6}
-              />
-              <span>{item.label}</span>
+              <Icon className="h-[19px] w-[19px] shrink-0" strokeWidth={active ? 2 : 1.6} />
+              <span className="hidden text-[13px] font-medium sm:inline">{item.label}</span>
             </button>
           );
         })}
@@ -1066,7 +1187,7 @@ export default function App() {
 
       {/* Undo Toast */}
       {undoBackup && (
-        <div className="nz-modal fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 px-5 py-2.5 lg:bottom-6">
+        <div className="nz-modal fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 px-5 py-2.5">
           <span className="text-[13px]" style={{ color: 'var(--nz-ink)' }}>History cleared</span>
           <button
             type="button"

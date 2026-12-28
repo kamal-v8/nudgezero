@@ -19,8 +19,10 @@ import {
   getStorageEngine,
   getTodaySpentInr,
   listSessions,
+  listSessionsWithEmbeddings,
   restoreSessions,
   saveSession,
+  saveSessionEmbedding,
   toggleSessionComplete,
   updateSessionArtifact,
 } from './db.js';
@@ -38,9 +40,12 @@ import {
   extractHttpStatus,
 } from './middleware/guardrails.js';
 import { extractBookExcerpt } from './services/sarvam/documentAi.js';
+import { embedText, findBestMemoryMatch } from './services/sarvam/embeddings.js';
 import {
   checkBookRecall,
+  generateClarifyQuestions,
   generateExecutionArtifact,
+  refineArtifact,
   shrinkArtifactFurther,
 } from './services/sarvam/llm105b.js';
 import { diagnoseProcrastination } from './services/sarvam/prism.js';
@@ -110,6 +115,7 @@ app.get('/api/health', (_req, res) => {
       'sarvam-tts',
       'translate',
       'document-ai',
+      'embeddinggemma-2',
     ],
     limits: {
       maxAudioSeconds: LIMITS.maxAudioSeconds,
@@ -202,13 +208,25 @@ app.post('/api/nudge', nudgeLimit, audioUpload.single('audio'), async (req, res)
     const modeOverride = req.body?.modeOverride || 'auto';
     const generateAudio = req.body?.generateAudio !== 'false' && req.body?.generateAudio !== false;
     const durationSec = req.body?.durationSec ? Number(req.body.durationSec) : undefined;
+    let contextAnswers = null;
+    if (req.body?.contextAnswers) {
+      try {
+        contextAnswers =
+          typeof req.body.contextAnswers === 'string'
+            ? JSON.parse(req.body.contextAnswers)
+            : req.body.contextAnswers;
+      } catch {
+        contextAnswers = null;
+      }
+    }
+    const hasContext = contextAnswers && Object.keys(contextAnswers).length > 0;
     let transcript = String(req.body?.text || '').trim();
     const inputType = req.file ? 'voice' : 'text';
     let detectedLanguage = requestedLang;
     let totalCost = 0;
 
     // Serve exact repeated built-in sample-pill clicks from cache (Rs 0!)
-    const demoKey = !req.file && generateAudio
+    const demoKey = !req.file && generateAudio && !hasContext
       ? makeDemoCacheKey({ text: transcript, languageCode: requestedLang, modeOverride })
       : null;
     const cachedDemo = getCachedDemo(demoKey);
@@ -311,6 +329,29 @@ app.post('/api/nudge', nudgeLimit, audioUpload.single('audio'), async (req, res)
       detail: `${diagnosis.blockerType} ${(diagnosis.blockerProbability * 100).toFixed(0)}%, ${diagnosis.mode} ${(diagnosis.modeProbability * 100).toFixed(0)}%, shrink ${(diagnosis.shrinkProbability * 100).toFixed(0)}%`,
     });
 
+    // 2b. EmbeddingGemma 2 semantic memory lookup against past moves
+    let queryVector = [];
+    let memoryMatch = null;
+    const tEmbed = Date.now();
+    try {
+      const emb = await embedText(prismInput || transcript, { kind: 'query' });
+      queryVector = emb.vector || [];
+      totalCost += emb.estimatedCostInr || 0;
+      const past = listSessionsWithEmbeddings(50);
+      memoryMatch = findBestMemoryMatch(queryVector, past);
+      pipelineTrace.push({
+        service: 'EmbeddingGemma 2',
+        step: 'Memory Match',
+        latencyMs: Date.now() - tEmbed,
+        estimatedCostInr: emb.estimatedCostInr || 0,
+        detail: memoryMatch
+          ? `${memoryMatch.similarityPct}% match (${memoryMatch.completed ? 'completed' : 'past'})`
+          : `Indexed (${queryVector.length}d)`,
+      });
+    } catch {
+      // Non-fatal: continue without memory recall
+    }
+
     // 3. Sarvam 105B executable artifact
     const llmInput =
       prismInput !== transcript
@@ -322,6 +363,7 @@ app.post('/api/nudge', nudgeLimit, audioUpload.single('audio'), async (req, res)
       diagnosis,
       languageCode: targetLang.code,
       modeOverride,
+      contextAnswers,
     });
     totalCost += generated.estimatedCostInr;
     pipelineTrace.push({
@@ -378,11 +420,16 @@ app.post('/api/nudge', nudgeLimit, audioUpload.single('audio'), async (req, res)
       estimatedCostInr: Number(totalCost.toFixed(4)),
     });
 
+    if (queryVector.length > 0 && saved?.id) {
+      saveSessionEmbedding(saved.id, queryVector);
+    }
+
     const responsePayload = {
       session: sanitizeSessionForPublic(saved),
       diagnosis,
       artifact: generated.artifact,
       spokenScript: generated.spokenScript,
+      memoryMatch,
       pipelineTrace: sanitizeTraceForPublic(pipelineTrace),
       audio: tts.audioBase64
         ? {
@@ -395,6 +442,117 @@ app.post('/api/nudge', nudgeLimit, audioUpload.single('audio'), async (req, res)
     };
     if (demoKey) setCachedDemo(demoKey, responsePayload);
     res.json(responsePayload);
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Fast smart clarifying tap-chips before generating a tailored plan
+app.post('/api/nudge/clarify', utilityLimit, spendGuard, async (req, res) => {
+  try {
+    const { text = '', modeOverride = 'auto', languageCode = 'en-IN' } = req.body || {};
+    const clean = String(text || '').trim();
+    if (!clean) throw new GuardrailError('Missing rant text.', 400, 'EMPTY_INPUT');
+    const lang = resolveLanguage(languageCode === 'auto' ? 'en-IN' : languageCode);
+    const result = await generateClarifyQuestions({
+      transcript: clean,
+      mode: modeOverride === 'auto' ? 'general' : modeOverride,
+      languageCode: lang.code,
+    });
+    res.json({ questions: result.questions });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// "Talk back / adjust": refine an active Move plan with a follow-up text or voice note
+app.post('/api/nudge/refine', utilityLimit, spendGuard, audioUpload.single('audio'), async (req, res) => {
+  try {
+    const sessionId = req.body?.sessionId ? Number(req.body.sessionId) : null;
+    const existing = sessionId ? getSessionById(sessionId) : null;
+    const languageCode = req.body?.languageCode || existing?.languageCode || 'en-IN';
+    let instruction = String(req.body?.instruction || '').trim();
+    const extraTrace = [];
+    let extraCost = 0;
+
+    if (req.file) {
+      const tStt = Date.now();
+      const stt = await transcribeAudio({
+        buffer: req.file.buffer,
+        filename: req.file.originalname || 'adjust.webm',
+        mimeType: req.file.mimetype || 'audio/webm',
+        languageCode: languageCode === 'auto' ? undefined : languageCode,
+        mode: 'codemix',
+        durationSec: req.body?.durationSec ? Number(req.body.durationSec) : undefined,
+      });
+      instruction = stt.transcript;
+      extraCost += stt.estimatedCostInr;
+      extraTrace.push({
+        service: 'Saaras v4',
+        step: 'Adjust Voice STT',
+        latencyMs: Date.now() - tStt,
+        estimatedCostInr: stt.estimatedCostInr,
+        detail: stt.languageCode,
+      });
+    }
+
+    if (!instruction) throw new GuardrailError('Tell me how to adjust the plan.', 400, 'EMPTY_INSTRUCTION');
+
+    let parsedArtifact = req.body?.artifact || existing?.artifact || {};
+    if (typeof parsedArtifact === 'string') {
+      try { parsedArtifact = JSON.parse(parsedArtifact); } catch { parsedArtifact = {}; }
+    }
+
+    const tLlm = Date.now();
+    const refined = await refineArtifact({
+      transcript: req.body?.transcript || existing?.transcript || '',
+      artifact: parsedArtifact,
+      instruction,
+      languageCode,
+    });
+    extraCost += refined.estimatedCostInr;
+    extraTrace.push({
+      service: 'Sarvam 105B',
+      step: 'Adjust Plan',
+      latencyMs: Date.now() - tLlm,
+      estimatedCostInr: refined.estimatedCostInr,
+      detail: `${refined.inputTokens + refined.outputTokens} tokens`,
+    });
+
+    let tts = { audioBase64: null, mimeType: 'audio/wav', providerLabel: PUBLIC_TTS_LABEL, estimatedCostInr: 0, chars: 0 };
+    if (refined.spokenScript) {
+      const tTts = Date.now();
+      tts = await synthesizeSpeech({ text: refined.spokenScript, languageCode, isBookRecap: refined.artifact?.mode === 'books' });
+      extraCost += tts.estimatedCostInr;
+      extraTrace.push({
+        service: PUBLIC_TTS_LABEL,
+        step: 'Updated Voice Nudge',
+        latencyMs: Date.now() - tTts,
+        estimatedCostInr: tts.estimatedCostInr,
+        detail: `${tts.chars} chars`,
+      });
+    }
+
+    const updatedSession = sessionId
+      ? updateSessionArtifact(sessionId, {
+          artifact: refined.artifact,
+          spokenScript: refined.spokenScript,
+          extraCostInr: extraCost,
+          extraTrace,
+        })
+      : null;
+
+    res.json({
+      session: sanitizeSessionForPublic(updatedSession),
+      artifact: refined.artifact,
+      spokenScript: refined.spokenScript,
+      instruction,
+      audio: tts.audioBase64
+        ? { base64: tts.audioBase64, mimeType: tts.mimeType, providerLabel: tts.providerLabel }
+        : null,
+      pipelineTrace: sanitizeTraceForPublic(updatedSession?.pipelineTrace || extraTrace),
+      stats: getMotionStats(),
+    });
   } catch (err) {
     handleError(res, err);
   }

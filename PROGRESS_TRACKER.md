@@ -28,10 +28,11 @@
 - [x] **Product 5 — Document AI (+5 pts):** `documentAi.js` — Book chapter/page parser (3-page cap, SSE progress)
 - [x] **Product 6 — Mayura / Sarvam Translate (+5 pts):** `translate.js` — Active inside `POST /api/nudge`; submitted Dec 26 *(pending morning review)*
 
-### 3. Daily Commits (15 / 40 pts — 5/day + 15 bonus for all 5 days)
+### 3. Daily Commits (20 / 40 pts — 5/day + 15 bonus for all 5 days)
 - [x] **Day 1 — Dec 25 (+5 pts):** `99ab86a` & `74e565b` pushed
 - [x] **Day 2 — Dec 26 (+5 pts):** `6db0631` & `753df39` pushed
-- [x] **Day 3 — Dec 27 (+5 pts):** Anti-slop UI, `Geist` typography, brand icons, `CloudLoader`, Credit Shield pushed
+- [x] **Day 3 — Dec 27 (+5 pts):** `37738b8`, `4e5fd91`, `f98476e` pushed
+- [x] **Day 4 — Dec 28 (+5 pts):** 7th API (`EmbeddingGemma 2`), Clarify chips, Talk Back adjuster, X-style dock, WebGL shader pushed
 - [x] **Day 2 — Dec 26 (+5 pts):** `6db0631` pushed (Railway config + `0.0.0.0` binding) — follow up with screenshots + README URL!
 - [ ] **Day 3 — Dec 27 (+5 pts)**
 - [ ] **Day 4 — Dec 28 (+5 pts)**
@@ -72,5 +73,5 @@
 | Dec 25 | `99ab86a`, `74e565b` | `Started` | Done | 1/5 (X) | ~Rs 2.19 / 1,000 | Day 1 locked + calm 4-tab UI overhaul |
 | Dec 26 | `6db0631`, `753df39` | Submitted (`Building` + Live + Mayura) | Done | 5/5 (Bluesky) | ~Rs 2.50 / 1,000 | Day 2 100% complete! Railway live, Feedback done, 4 screenshots pushed |
 | Dec 27 | Pushed (`37738b8` + translate fix) | Demo video ready to submit | Done | 5/5 (Bluesky) | ~Rs 5.67 / 1,000 | Anti-slop UI, Geist type, icons, Credit Shield, YouTube demo, translate auto-LID fix |
-| Dec 28 | No | No | No | 0/5 | — | Record demo video + 10-lang QA |
+| Dec 28 | Pushed (Day 4) | Update #4 (`EmbeddingGemma 2` +7th API) | Pending (due 11:59 PM IST) | 0/5 | — | 7th API memory recall, clarifying chips, Talk Back coach, X-style dock, WebGL shader |
 | Dec 29 | No | No | No | 0/5 | — | Final submission before Dec 30 12:00 AM IST |

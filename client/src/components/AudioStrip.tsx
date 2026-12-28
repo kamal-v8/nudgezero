@@ -38,29 +38,18 @@ export function AudioStrip({ script, hasAudio, playing, onToggle }: AudioStripPr
         </p>
 
         {hasAudio && (
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <div className="flex h-4 items-end gap-[3px]" aria-hidden="true">
-              {BAR_DELAYS.map((delay, i) => (
-                <span
-                  key={i}
-                  className={`w-[2.5px] rounded-full transition-colors ${playing ? 'eq-bar h-full' : 'h-[4px]'}`}
-                  style={{
-                    background: playing ? 'var(--nz-accent)' : 'var(--nz-border-strong)',
-                    animationDelay: playing ? `${delay}s` : undefined,
-                    animationDuration: playing ? `${0.75 + (i % 4) * 0.14}s` : undefined,
-                  }}
-                />
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={onToggle}
-              className="text-[12px] font-medium transition hover:opacity-80"
-              style={{ color: 'var(--nz-ink-muted)' }}
-            >
-              {playing ? 'Pause voice' : 'Play voice nudge'}
-            </button>
+          <div className="mt-3 flex h-4 items-end gap-[3px]" aria-hidden="true">
+            {BAR_DELAYS.map((delay, i) => (
+              <span
+                key={i}
+                className={`w-[2.5px] rounded-full transition-colors ${playing ? 'eq-bar h-full' : 'h-[4px]'}`}
+                style={{
+                  background: playing ? 'var(--nz-accent)' : 'var(--nz-border-strong)',
+                  animationDelay: playing ? `${delay}s` : undefined,
+                  animationDuration: playing ? `${0.75 + (i % 4) * 0.14}s` : undefined,
+                }}
+              />
+            ))}
           </div>
         )}
       </div>

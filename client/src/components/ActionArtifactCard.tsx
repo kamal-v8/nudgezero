@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
+  ArrowUp,
   Check,
   CheckCircle2,
   Copy,
   ExternalLink,
+  History,
   Languages,
   Loader2,
   Mic,
@@ -15,6 +18,7 @@ import type {
   Diagnosis,
   ExecutionArtifact,
   LanguageOption,
+  MemoryMatch,
   PipelineTraceItem,
   RecallFeedback,
 } from '../types';
@@ -29,11 +33,14 @@ interface ActionArtifactCardProps {
   audio: AudioPayload | null;
   pipelineTrace: PipelineTraceItem[];
   languages: LanguageOption[];
+  memoryMatch?: MemoryMatch | null;
   completed: boolean;
   autoPlay: boolean;
   onToggleComplete: () => void;
   onTranslate: (targetCode: string, text: string) => Promise<string>;
   onShrinkFurther: () => Promise<void>;
+  onRefinePlan: (payload: { instruction?: string; audioBlob?: Blob; durationSec?: number }) => Promise<void>;
+  onOpenMemory?: (id: number) => void;
   onCheckRecall: (payload: { answer?: string; audioBlob?: Blob; durationSec?: number }) => Promise<RecallFeedback>;
   onUserGesture?: () => void;
 }
@@ -55,11 +62,14 @@ export function ActionArtifactCard({
   diagnosis,
   pipelineTrace,
   languages,
+  memoryMatch = null,
   completed,
   autoPlay,
   onToggleComplete,
   onTranslate,
   onShrinkFurther,
+  onRefinePlan,
+  onOpenMemory,
   onCheckRecall,
   onUserGesture,
 }: ActionArtifactCardProps) {
@@ -79,6 +89,13 @@ export function ActionArtifactCard({
   const [translating, setTranslating] = useState(false);
   const [shrinking, setShrinking] = useState(false);
   const [traceOpen, setTraceOpen] = useState(false);
+  const [adjustText, setAdjustText] = useState('');
+  const [adjusting, setAdjusting] = useState(false);
+  const [adjustError, setAdjustError] = useState<string | null>(null);
+  const [adjustRecording, setAdjustRecording] = useState(false);
+  const adjustRecorderRef = useRef<MediaRecorder | null>(null);
+  const adjustChunksRef = useRef<BlobPart[]>([]);
+  const adjustStartRef = useRef<number>(0);
 
   const [recallText, setRecallText] = useState('');
   const [checkingRecall, setCheckingRecall] = useState(false);
@@ -167,6 +184,68 @@ export function ActionArtifactCard({
     }
   }
 
+  async function handleAdjustSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const text = adjustText.trim();
+    if (!text || adjusting) return;
+    onUserGesture?.();
+    setAdjustError(null);
+    setAdjusting(true);
+    try {
+      await onRefinePlan({ instruction: text });
+      setAdjustText('');
+    } catch (err) {
+      setAdjustError(err instanceof Error ? err.message : 'Could not update the plan.');
+    } finally {
+      setAdjusting(false);
+    }
+  }
+
+  async function toggleAdjustVoice() {
+    onUserGesture?.();
+    if (adjustRecording && adjustRecorderRef.current?.state === 'recording') {
+      adjustRecorderRef.current.stop();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/mp4')
+        ? 'audio/mp4'
+        : '';
+      const recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      adjustChunksRef.current = [];
+      adjustRecorderRef.current = recorder;
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) adjustChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        const dur = Math.min(20, Math.max(0.5, (Date.now() - adjustStartRef.current) / 1000));
+        stream.getTracks().forEach((t) => t.stop());
+        setAdjustRecording(false);
+        const blob = new Blob(adjustChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        setAdjustError(null);
+        setAdjusting(true);
+        try {
+          await onRefinePlan({ audioBlob: blob, durationSec: dur });
+        } catch (err) {
+          setAdjustError(err instanceof Error ? err.message : 'Could not update the plan.');
+        } finally {
+          setAdjusting(false);
+        }
+      };
+      adjustStartRef.current = Date.now();
+      setAdjustRecording(true);
+      recorder.start();
+      window.setTimeout(() => {
+        if (recorder.state === 'recording') recorder.stop();
+      }, 20_000);
+    } catch {
+      setAdjustRecording(false);
+    }
+  }
+
   async function handleRecallSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!recallText.trim() || checkingRecall) return;
@@ -247,7 +326,7 @@ export function ActionArtifactCard({
             <span className="nz-mono text-[11px] opacity-80 tabular-nums">{blockerPct}%</span>
           </span>
 
-          <span className="nz-pill inline-flex items-center px-3 py-1 text-[12px] capitalize" style={{ color: 'var(--nz-ink-muted)' }}>
+          <span className="inline-flex items-center px-1 text-[12px] capitalize" style={{ color: 'var(--nz-ink-muted)' }}>
             {artifact.mode}
             {artifact.durationMinutes ? `, ${artifact.durationMinutes} min` : ''}
           </span>
@@ -258,7 +337,7 @@ export function ActionArtifactCard({
             className="nz-pill nz-mono ml-auto inline-flex items-center gap-1.5 px-3 py-1 text-[11px] transition hover:opacity-80 tabular-nums"
             style={{ color: 'var(--nz-ink-muted)' }}
           >
-            How this ran ({pipelineTrace.length})
+            Trace ({pipelineTrace.length})
           </button>
         </div>
 
@@ -266,6 +345,27 @@ export function ActionArtifactCard({
           {artifact.title}
         </h1>
       </div>
+
+      {memoryMatch && (
+        <button
+          type="button"
+          onClick={() => onOpenMemory?.(memoryMatch.id)}
+          className="nz-row flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left"
+          style={{
+            background: 'var(--nz-surface)',
+            border: '1px solid var(--nz-border)',
+            borderRadius: 'var(--nz-radius)',
+          }}
+        >
+          <span className="flex min-w-0 items-center gap-2 text-[12.5px]" style={{ color: 'var(--nz-ink-muted)' }}>
+            <History className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
+            <span className="truncate">
+              Past {memoryMatch.completed ? 'win' : 'move'} ({memoryMatch.similarityPct}% match):{' '}
+              <span style={{ color: 'var(--nz-ink)' }}>{memoryMatch.title}</span>
+            </span>
+          </span>
+        </button>
+      )}
 
       {/* Spoken Nudge */}
       {(audio?.base64 || spokenScript) && (
@@ -276,13 +376,15 @@ export function ActionArtifactCard({
             playing={playing}
             onToggle={toggleAudio}
           />
-          <audio
-            ref={audioRef}
-            onEnded={() => setPlaying(false)}
-            onPause={() => setPlaying(false)}
-            onPlay={() => setPlaying(true)}
-            className="hidden"
-          />
+          {audio?.base64 && (
+            <audio
+              ref={audioRef}
+              onEnded={() => setPlaying(false)}
+              onPause={() => setPlaying(false)}
+              onPlay={() => setPlaying(true)}
+              className="hidden"
+            />
+          )}
         </>
       )}
 
@@ -661,6 +763,59 @@ export function ActionArtifactCard({
         </div>
       )}
 
+      {/* Talk Back / Adjust Plan (multi-turn coach) */}
+      <div className="space-y-2 pt-1">
+        <form
+          onSubmit={handleAdjustSubmit}
+          className="nz-surface flex items-center gap-1.5 p-1.5 pl-4"
+          style={{ borderRadius: 'var(--nz-radius-pill)' }}
+        >
+          <input
+            type="text"
+            value={adjustText}
+            onChange={(e) => setAdjustText(e.target.value)}
+            placeholder="Talk back: no dumbbells, shorter, harder..."
+            disabled={adjusting}
+            className="min-h-10 min-w-0 flex-1 bg-transparent text-[13.5px] outline-none"
+            style={{ color: 'var(--nz-ink)' }}
+          />
+          <button
+            type="button"
+            onClick={toggleAdjustVoice}
+            disabled={adjusting}
+            aria-label={adjustRecording ? 'Stop voice adjustment' : 'Speak plan adjustment'}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition"
+            style={{
+              background: adjustRecording ? 'var(--nz-accent)' : 'var(--nz-surface-elevated)',
+              color: adjustRecording ? 'var(--nz-accent-ink)' : 'var(--nz-ink-muted)',
+            }}
+          >
+            {adjustRecording ? (
+              <Square className="h-3.5 w-3.5 fill-current" strokeWidth={1.6} />
+            ) : (
+              <Mic className="h-3.5 w-3.5" strokeWidth={1.6} />
+            )}
+          </button>
+          <button
+            type="submit"
+            disabled={adjusting || !adjustText.trim()}
+            aria-label="Update plan"
+            className="nz-btn-primary flex h-9 w-9 shrink-0 items-center justify-center disabled:opacity-40"
+          >
+            {adjusting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />
+            ) : (
+              <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.9} />
+            )}
+          </button>
+        </form>
+        {adjustError && (
+          <p className="px-2 text-[12px]" style={{ color: 'var(--nz-accent-text)' }}>
+            {adjustError}
+          </p>
+        )}
+      </div>
+
       {/* Bottom Action Dock */}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         {canShrinkAgain && (
@@ -698,30 +853,14 @@ export function ActionArtifactCard({
           {translateOpen && (
             <>
               <div
-                className="fixed inset-0 z-40 bg-black/50 sm:bg-transparent"
+                className="fixed inset-0 z-40 hidden sm:block"
                 onClick={() => setTranslateOpen(false)}
               />
               <div
                 role="listbox"
                 aria-label="Translate to language"
-                className="nz-modal fixed inset-x-3 bottom-20 z-50 max-h-[60dvh] overflow-y-auto p-1.5 sm:absolute sm:inset-x-auto sm:bottom-12 sm:left-0 sm:z-50 sm:max-h-64 sm:w-56"
+                className="nz-modal absolute bottom-12 left-0 z-50 hidden max-h-64 w-56 overflow-y-auto p-1.5 sm:block"
               >
-                <div
-                  className="flex items-center justify-between px-3 py-2 sm:hidden"
-                  style={{ borderBottom: '1px solid var(--nz-border)' }}
-                >
-                  <span className="text-[13px] font-medium" style={{ color: 'var(--nz-ink)' }}>
-                    Translate to
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setTranslateOpen(false)}
-                    className="text-[12px]"
-                    style={{ color: 'var(--nz-ink-muted)' }}
-                  >
-                    Close
-                  </button>
-                </div>
                 {languages.map((lang) => (
                   <button
                     key={lang.code}
@@ -729,16 +868,63 @@ export function ActionArtifactCard({
                     role="option"
                     aria-selected={false}
                     onClick={() => handlePickTranslate(lang.code)}
-                    className="nz-row flex min-h-11 w-full items-center justify-between px-3 text-left text-[14px] sm:min-h-10 sm:text-[13px]"
+                    className="nz-row flex min-h-10 w-full items-center justify-between px-3 text-left text-[13px]"
                     style={{ borderRadius: 'var(--nz-radius)', color: 'var(--nz-ink)' }}
                   >
                     <span>{lang.label}</span>
-                    <span className="text-[13px] opacity-80 sm:text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                    <span className="text-[12px] opacity-80" style={{ color: 'var(--nz-ink-muted)' }}>
                       {lang.nativeLabel}
                     </span>
                   </button>
                 ))}
               </div>
+              {createPortal(
+                <div className="sm:hidden">
+                  <div
+                    className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-sm"
+                    onClick={() => setTranslateOpen(false)}
+                  />
+                  <div
+                    role="listbox"
+                    aria-label="Translate to language"
+                    className="nz-modal fixed inset-x-3 bottom-4 z-[60] max-h-[65dvh] overflow-y-auto p-1.5"
+                  >
+                    <div
+                      className="flex items-center justify-between px-3 py-2"
+                      style={{ borderBottom: '1px solid var(--nz-border)' }}
+                    >
+                      <span className="text-[13px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+                        Translate to
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTranslateOpen(false)}
+                        className="text-[12px]"
+                        style={{ color: 'var(--nz-ink-muted)' }}
+                      >
+                        Close
+                      </button>
+                    </div>
+                    {languages.map((lang) => (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        onClick={() => handlePickTranslate(lang.code)}
+                        className="nz-row flex min-h-11 w-full items-center justify-between px-3 text-left text-[14px]"
+                        style={{ borderRadius: 'var(--nz-radius)', color: 'var(--nz-ink)' }}
+                      >
+                        <span>{lang.label}</span>
+                        <span className="text-[13px] opacity-80" style={{ color: 'var(--nz-ink-muted)' }}>
+                          {lang.nativeLabel}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>,
+                document.body
+              )}
             </>
           )}
         </div>

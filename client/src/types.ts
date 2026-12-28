@@ -99,12 +99,28 @@ export interface NudgeSession {
   completed: boolean;
 }
 
+export interface MemoryMatch {
+  id: number;
+  title: string;
+  mode: string;
+  completed: boolean;
+  firstPhysicalAction?: string;
+  similarityPct: number;
+}
+
+export interface ClarifyQuestion {
+  key: string;
+  label: string;
+  options: string[];
+}
+
 export interface NudgeResponse {
   session: NudgeSession;
   diagnosis: Diagnosis;
   artifact: ExecutionArtifact;
   spokenScript: string;
   pipelineTrace?: PipelineTraceItem[];
+  memoryMatch?: MemoryMatch | null;
   audio: AudioPayload | null;
   stats?: MotionStats;
 }

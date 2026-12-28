@@ -57,16 +57,19 @@ function modeSchemaInstruction(mode) {
   switch (mode) {
     case 'gym':
       return `{
-  "title": "<short 3-5 word workout name tailored to user energy>",
-  "durationMinutes": 15,
+  "title": "<short 3-5 word workout name tailored to user energy & location>",
+  "durationMinutes": 20,
   "firstPhysicalAction": "<one literal 10-second physical move to start right now>",
   "exercises": [
-    { "name": "<specific movement>", "sets": 3, "reps": "<e.g. 10 reps or 45s>", "note": "<brief form cue>" }
+    { "name": "<warm-up move>", "sets": 1, "reps": "90s", "note": "<brief joint/breath cue>" },
+    { "name": "<compound movement>", "sets": 3, "reps": "<e.g. 10-12 reps>", "note": "<exact form cue>" },
+    { "name": "<second movement>", "sets": 3, "reps": "<e.g. 12 reps or 40s>", "note": "<exact form cue>" },
+    { "name": "<finisher or stretch>", "sets": 2, "reps": "<e.g. 30-45s>", "note": "<cool-down cue>" }
   ],
   "workSeconds": 45,
   "restSeconds": 30,
-  "timerSeconds": 900,
-  "spokenScript": "<calm, grounded 2-3 sentence spoken nudge under 320 chars in the target language>"
+  "timerSeconds": 1200,
+  "spokenScript": "<grounded, encouraging 2-3 sentence coach script under 340 chars referencing their exact situation>"
 }`;
     case 'books':
       return `{
@@ -163,6 +166,7 @@ export async function generateExecutionArtifact({
   languageCode = 'en-IN',
   modeOverride,
   bookContext = null,
+  contextAnswers = null,
 }) {
   const lang = resolveLanguage(languageCode);
   const mode = modeOverride && modeOverride !== 'auto' ? modeOverride : diagnosis?.mode || 'general';
@@ -170,17 +174,23 @@ export async function generateExecutionArtifact({
   const isBook = mode === 'books';
 
   const systemPrompt = [
-    'You are NudgeZero, a minimalist anti-procrastination execution agent grounded in Pychyl & Sirois mood-regulation psychology.',
+    'You are NudgeZero, a sharp anti-procrastination execution coach grounded in Pychyl & Sirois mood-regulation psychology.',
     'Never lecture, never mention streaks or guilt. Do NOT use em-dashes in any text.',
-    'Never output generic placeholders like "Step 1", "Step 2", "Immediate next action", or angle-bracket hints. Every step and title must be specific, concrete, and tailored to what the user just said.',
+    'Never output generic placeholders like "Step 1", "Step 2", or a thin 2-line answer. Build a practical, genuinely doable plan with concrete movements/steps, exact durations, and coaching cues.',
     'Return ONLY a single valid JSON object matching the exact schema requested. No markdown fences, no extra prose.',
     isIndic
       ? `Write "spokenScript" strictly in ${lang.label} (${lang.code}) using native script (keep technical loanwords in Latin if natural). Keep JSON keys in English. Write user-facing artifact fields (title, firstPhysicalAction, steps, exercises, recapPoints, recallQuestion, xDraft, linkedInDraft) in ${lang.label} using native script so the entire card is localized.`
       : 'Write all values in crisp, calm, zero-fluff English.',
   ].join('\n');
 
+  const contextBlock =
+    contextAnswers && Object.keys(contextAnswers).length > 0
+      ? `USER CLARIFICATIONS (tailor the entire plan to these!): ${JSON.stringify(contextAnswers)}`
+      : '';
+
   const userPrompt = [
     `USER INPUT: ${transcript}`,
+    contextBlock,
     `PRISM DIAGNOSIS: blocker=${diagnosis?.blockerType || 'other'} (p=${diagnosis?.blockerProbability ?? 0.5}), should_shrink=${diagnosis?.shouldShrink ?? true} (p=${diagnosis?.shrinkProbability ?? 0.5}), friction=${diagnosis?.frictionScore ?? 2}/4`,
     `MODE: ${mode}`,
     bookContext ? `BOOK EXCERPT (parsed via Document AI): ${JSON.stringify(bookContext).slice(0, 2200)}` : '',
@@ -192,7 +202,7 @@ export async function generateExecutionArtifact({
   const { parsed, rawContent, inputTokens, outputTokens, estimatedCostInr } = await runJsonChat({
     systemPrompt,
     userPrompt,
-    maxTokens: isBook ? 1400 : 1100,
+    maxTokens: isBook ? 1400 : 1250,
     note: `Artifact ${mode} (${lang.code})`,
   });
 
@@ -275,6 +285,97 @@ export async function shrinkArtifactFurther({ transcript, artifact, languageCode
       isShrunkTwice: true,
     },
     spokenScript: 'Make it tiny. Do just the first two minutes, then decide if you want to continue.',
+    inputTokens,
+    outputTokens,
+    estimatedCostInr,
+  };
+}
+
+// Fast smart clarifying questions so vague rants get a tailored plan instead of a 2-line guess.
+export async function generateClarifyQuestions({ transcript, mode = 'general', languageCode = 'en-IN' }) {
+  const lang = resolveLanguage(languageCode);
+  const isIndic = lang.code !== 'en-IN';
+
+  const systemPrompt = [
+    'You are NudgeZero. Before generating a plan, ask 2 or 3 super-short clarifying questions with 3 crisp clickable choices each so the plan is actually useful.',
+    'Keep each question under 6 words and each option 1-3 words. No em-dashes. Return ONLY valid JSON.',
+    isIndic
+      ? `Write question labels and option labels in ${lang.label} (${lang.code}) native script, keep "key" in English.`
+      : 'Write crisp English.',
+  ].join('\n');
+
+  const userPrompt = [
+    `USER RANT: ${transcript}`,
+    `DETECTED MODE: ${mode}`,
+    `STRICT JSON SCHEMA:\n{\n  "questions": [\n    { "key": "setting", "label": "Where are you?", "options": ["Home", "Gym", "Outside"] },\n    { "key": "energy", "label": "How do you feel?", "options": ["Exhausted", "Bored", "Sore"] },\n    { "key": "time", "label": "How much time?", "options": ["10 min", "20 min", "40 min"] }\n  ]\n}`,
+  ].join('\n\n');
+
+  const { parsed, inputTokens, outputTokens, estimatedCostInr } = await runJsonChat({
+    systemPrompt,
+    userPrompt,
+    maxTokens: 350,
+    note: `Clarify ${mode} (${lang.code})`,
+  });
+
+  const questions = Array.isArray(parsed?.questions)
+    ? parsed.questions
+        .slice(0, 3)
+        .filter((q) => q && q.label && Array.isArray(q.options) && q.options.length >= 2)
+        .map((q, idx) => ({
+          key: String(q.key || `q${idx + 1}`),
+          label: String(q.label),
+          options: q.options.slice(0, 4).map((o) => String(o)),
+        }))
+    : [];
+
+  return { questions, inputTokens, outputTokens, estimatedCostInr };
+}
+
+// "Talk back / adjust": updates an existing Move plan based on user's follow-up note or voice reply.
+export async function refineArtifact({ transcript, artifact, instruction, languageCode = 'en-IN' }) {
+  const lang = resolveLanguage(languageCode);
+  const mode = artifact?.mode || 'general';
+  const isIndic = lang.code !== 'en-IN';
+
+  const systemPrompt = [
+    'You are NudgeZero updating an existing action plan based on the user follow-up instruction.',
+    'Keep everything concrete and tailored to the new constraint (e.g., no equipment, less time, tougher hook, legs instead of push).',
+    'Never output generic placeholders or em-dashes. Return ONLY valid JSON matching the exact mode schema.',
+    isIndic
+      ? `Write all user-facing values and spokenScript in ${lang.label} (${lang.code}) native script.`
+      : 'Write crisp, practical English.',
+  ].join('\n');
+
+  const userPrompt = [
+    `ORIGINAL RANT: ${transcript || ''}`,
+    `CURRENT PLAN: ${JSON.stringify(artifact || {}).slice(0, 1800)}`,
+    `USER ADJUSTMENT: ${instruction}`,
+    `STRICT JSON SCHEMA:\n${modeSchemaInstruction(mode)}`,
+  ].join('\n\n');
+
+  const { parsed, inputTokens, outputTokens, estimatedCostInr } = await runJsonChat({
+    systemPrompt,
+    userPrompt,
+    maxTokens: mode === 'books' ? 1300 : 1200,
+    note: `Refine ${mode} (${lang.code})`,
+  });
+
+  if (parsed && typeof parsed === 'object') {
+    const updated = { ...parsed, mode };
+    if (mode === 'post') {
+      const xRaw = updated.xDraft || updated.draft || '';
+      updated.xDraft = clampXDraft(xRaw);
+      updated.draft = updated.xDraft;
+      updated.linkedInDraft = String(updated.linkedInDraft || xRaw).trim();
+      updated.charCount = updated.xDraft.length;
+    }
+    const spokenScript = String(updated.spokenScript || updated.firstPhysicalAction || updated.title || '').trim();
+    return { artifact: updated, spokenScript, inputTokens, outputTokens, estimatedCostInr };
+  }
+
+  return {
+    artifact,
+    spokenScript: String(artifact?.spokenScript || 'Plan kept as is. Try a shorter constraint.'),
     inputTokens,
     outputTokens,
     estimatedCostInr,

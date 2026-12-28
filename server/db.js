@@ -62,6 +62,9 @@ try {
     if (!cols.includes('trace_json')) {
       sqliteDb.exec("ALTER TABLE sessions ADD COLUMN trace_json TEXT NOT NULL DEFAULT '[]'");
     }
+    if (!cols.includes('embedding_json')) {
+      sqliteDb.exec("ALTER TABLE sessions ADD COLUMN embedding_json TEXT NOT NULL DEFAULT '[]'");
+    }
     storageEngine = 'sqlite';
   }
 } catch {
@@ -342,6 +345,52 @@ export function saveSession(entry) {
   store.sessions.push(row);
   writeJsonStore(store);
   return formatSessionRow(row);
+}
+
+export function listSessionsWithEmbeddings(limit = 60, excludeId = null) {
+  if (sqliteDb) {
+    const rows = excludeId
+      ? sqliteDb
+          .prepare('SELECT * FROM sessions WHERE id != ? ORDER BY id DESC LIMIT ?')
+          .all(excludeId, limit)
+      : sqliteDb.prepare('SELECT * FROM sessions ORDER BY id DESC LIMIT ?').all(limit);
+    return rows.map((row) => {
+      const base = formatSessionRow(row);
+      try {
+        base.embedding = JSON.parse(row.embedding_json || '[]');
+      } catch {
+        base.embedding = [];
+      }
+      return base;
+    });
+  }
+  const store = readJsonStore();
+  return [...store.sessions]
+    .reverse()
+    .filter((r) => (excludeId ? r.id !== excludeId : true))
+    .slice(0, limit)
+    .map((row) => {
+      const base = formatSessionRow(row);
+      try {
+        base.embedding = typeof row.embedding_json === 'string' ? JSON.parse(row.embedding_json || '[]') : row.embedding_json || [];
+      } catch {
+        base.embedding = [];
+      }
+      return base;
+    });
+}
+
+export function saveSessionEmbedding(id, vector = []) {
+  const payload = JSON.stringify(Array.isArray(vector) ? vector : []);
+  if (sqliteDb) {
+    sqliteDb.prepare('UPDATE sessions SET embedding_json = ? WHERE id = ?').run(payload, id);
+    return;
+  }
+  const store = readJsonStore();
+  const row = store.sessions.find((s) => s.id === id);
+  if (!row) return;
+  row.embedding_json = payload;
+  writeJsonStore(store);
 }
 
 export function updateSessionArtifact(id, { artifact, spokenScript, extraCostInr = 0, extraTrace = [] }) {

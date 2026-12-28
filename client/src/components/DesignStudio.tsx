@@ -59,7 +59,7 @@ export function DesignStudio({ activeDesign, onSelect, open, onClose }: DesignSt
         </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              {DESIGNS.map((design, idx) => {
+              {DESIGNS.map((design) => {
                 const selected = design.id === activeDesign;
                 return (
                   <button
@@ -78,20 +78,17 @@ export function DesignStudio({ activeDesign, onSelect, open, onClose }: DesignSt
                         : '1px solid rgba(128,128,128,0.28)',
                     }}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-mono text-[10px] opacity-60">0{idx + 1}</span>
-                      <div className="flex items-center gap-1">
-                        {design.swatches.map((hex) => (
-                          <span
-                            key={hex}
-                            className="h-3 w-3 rounded-full"
-                            style={{
-                              backgroundColor: hex,
-                              boxShadow: design.mode === 'dark' ? '0 0 0 1px rgba(255,255,255,0.28)' : '0 0 0 1px rgba(0,0,0,0.16)',
-                            }}
-                          />
-                        ))}
-                      </div>
+                    <div className="flex items-center justify-end gap-1">
+                      {design.swatches.map((hex) => (
+                        <span
+                          key={hex}
+                          className="h-3 w-3 rounded-full"
+                          style={{
+                            backgroundColor: hex,
+                            boxShadow: design.mode === 'dark' ? '0 0 0 1px rgba(255,255,255,0.28)' : '0 0 0 1px rgba(0,0,0,0.16)',
+                          }}
+                        />
+                      ))}
                     </div>
 
                     <div className="mt-4">

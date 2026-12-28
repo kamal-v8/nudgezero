@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { Diagnosis, PipelineTraceItem } from '../types';
 
@@ -34,24 +35,22 @@ export function PipelineTraceDrawer({
     { label: 'Friction', value: `${Number(diagnosis.frictionScore).toFixed(1)} / 4`, pct: Math.min(1, Number(diagnosis.frictionScore) / 4) },
   ];
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-4 backdrop-blur-md sm:items-center"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/65 p-4 backdrop-blur-md sm:items-center"
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Pipeline trace"
         className="nz-modal w-full max-w-lg p-6 animate-rise"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-5">
-          <div>
-            <h2 className="text-[16px] font-medium" style={{ color: 'var(--nz-ink)' }}>
-              Pipeline trace
-            </h2>
-            <p className="text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
-              Calibrated Sarvam Prism probabilities and per-step latency
-            </p>
-          </div>
+          <h2 className="text-[16px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+            Pipeline trace
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -125,6 +124,7 @@ export function PipelineTraceDrawer({
           </span>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

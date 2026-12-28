@@ -80,6 +80,9 @@ export function QuickPalette({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Quick jump"
         className="nz-modal w-full max-w-md overflow-hidden animate-rise"
         onClick={(e) => e.stopPropagation()}
       >
