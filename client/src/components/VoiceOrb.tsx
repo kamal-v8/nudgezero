@@ -406,11 +406,11 @@ export function VoiceOrb({
 
   return (
     <div className="flex flex-col items-center justify-center">
-      <div className="relative flex h-[260px] w-[260px] items-center justify-center">
+      <div className="relative flex h-[196px] w-[196px] items-center justify-center sm:h-[260px] sm:w-[260px]">
         <canvas
           ref={canvasRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
+          className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 scale-[0.76] sm:scale-100"
         />
 
         {recording && (
@@ -438,7 +438,7 @@ export function VoiceOrb({
           onClick={recording ? stopRecording : startRecording}
           disabled={disabled || isProcessing}
           aria-label={recording ? 'Stop recording' : 'Start speaking'}
-          className={`relative z-10 flex h-24 w-24 items-center justify-center transition duration-200 select-none ${
+          className={`relative z-10 flex h-20 w-20 items-center justify-center transition duration-200 select-none sm:h-24 sm:w-24 ${
             isSharp ? 'rounded-none' : 'rounded-full'
           } ${!recording ? 'nz-orb-idle' : ''} ${
             isProcessing ? 'cursor-wait opacity-80' : 'hover:scale-[1.03] active:scale-[0.97]'

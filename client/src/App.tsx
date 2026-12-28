@@ -841,7 +841,7 @@ export default function App() {
                       type="button"
                       disabled={loading}
                       onClick={() => handleSample(sample)}
-                      className="nz-row flex min-h-11 w-full items-center justify-between gap-4 px-1 py-2 text-left disabled:opacity-40"
+                      className="nz-row flex min-h-9 w-full items-center justify-between gap-4 px-1 py-1.5 text-left disabled:opacity-40 sm:min-h-11 sm:py-2"
                       style={{ borderColor: 'var(--nz-border)' }}
                     >
                       <span className="truncate text-[13.5px]" style={{ color: 'var(--nz-ink-muted)' }}>
@@ -1113,14 +1113,14 @@ export default function App() {
                   {ENGINE_SERVICES.map((svc) => (
                     <div
                       key={svc.name}
-                      className="flex items-center justify-between gap-4 py-2.5"
+                      className="flex flex-col items-start gap-0.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                       style={{ borderColor: 'var(--nz-border)' }}
                     >
-                      <span className="flex items-center gap-2.5 text-[14px]" style={{ color: 'var(--nz-ink)' }}>
-                        <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--nz-accent)' }} />
+                      <span className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[14px]" style={{ color: 'var(--nz-ink)' }}>
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--nz-accent)' }} />
                         {svc.name}
                       </span>
-                      <span className="text-right text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                      <span className="pl-4 text-[12px] sm:pl-0 sm:text-right" style={{ color: 'var(--nz-ink-muted)' }}>
                         {svc.role}
                       </span>
                     </div>
@@ -1140,7 +1140,7 @@ export default function App() {
                   type="button"
                   onClick={handleClearHistory}
                   disabled={sessions.length === 0}
-                  className="nz-pill min-h-10 px-4 text-[13px] font-medium disabled:opacity-40"
+                  className="nz-pill min-h-10 shrink-0 whitespace-nowrap px-4 text-[13px] font-medium disabled:opacity-40"
                 >
                   Clear history
                 </button>

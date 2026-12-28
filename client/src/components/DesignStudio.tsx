@@ -27,18 +27,21 @@ export function DesignStudio({ activeDesign, onSelect, open, onClose }: DesignSt
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-4 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Design Studio"
-        className="nz-modal w-full max-w-3xl p-5 sm:p-6 animate-rise"
+        className="nz-modal max-h-[85dvh] w-full max-w-3xl overflow-y-auto p-4 sm:p-6 animate-rise"
         style={{ fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
+        <div
+          className="sticky top-0 z-10 -mx-4 -mt-4 mb-3 flex items-start justify-between gap-4 px-4 pb-3 pt-4 sm:static sm:mx-0 sm:mt-0 sm:mb-4 sm:px-0 sm:pb-0 sm:pt-0"
+          style={{ background: 'var(--nz-surface-solid)' }}
+        >
           <div>
             <h2 className="nz-display text-[26px] leading-tight" style={{ color: 'var(--nz-ink)' }}>
               Design Studio
@@ -58,7 +61,7 @@ export function DesignStudio({ activeDesign, onSelect, open, onClose }: DesignSt
           </button>
         </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4">
               {DESIGNS.map((design) => {
                 const selected = design.id === activeDesign;
                 return (
@@ -93,7 +96,7 @@ export function DesignStudio({ activeDesign, onSelect, open, onClose }: DesignSt
 
                     <div className="mt-4">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="whitespace-nowrap text-[13.5px] font-semibold leading-snug">{design.name}</p>
+                        <p className="text-[12.5px] font-semibold leading-snug sm:whitespace-nowrap sm:text-[13.5px]">{design.name}</p>
                         {selected && (
                           <span
                             className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full"

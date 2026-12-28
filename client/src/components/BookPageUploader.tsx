@@ -149,7 +149,7 @@ export function BookPageUploader({
         type="button"
         disabled={disabled || uploading}
         onClick={() => inputRef.current?.click()}
-        className="flex w-full flex-col items-center justify-center gap-2 border border-dashed px-4 py-6 text-center transition disabled:opacity-60"
+        className="flex w-full flex-col items-center justify-center gap-1.5 border border-dashed px-4 py-4 text-center transition disabled:opacity-60 sm:gap-2 sm:py-6"
         style={{
           borderColor: 'var(--nz-border-strong)',
           borderRadius: 'var(--nz-radius)',
@@ -165,15 +165,15 @@ export function BookPageUploader({
           </>
         ) : (
           <>
-            <div className="nz-accent-badge flex h-10 w-10 items-center justify-center">
+            <div className="nz-accent-badge flex h-9 w-9 items-center justify-center sm:h-10 sm:w-10">
               <BookOpen className="h-4 w-4" strokeWidth={1.6} />
             </div>
-            <span className="text-[14px] font-medium" style={{ color: 'var(--nz-ink)' }}>
-              Drop a book PDF or snap a page photo
+            <span className="text-[13.5px] font-medium sm:text-[14px]" style={{ color: 'var(--nz-ink)' }}>
+              Upload book PDF or page photo
             </span>
-            <span className="flex items-center gap-1.5 text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
-              <Upload className="h-3 w-3" strokeWidth={1.6} />
-              Up to 3 pages, turns into a 60s spoken recap
+            <span className="inline-flex items-center justify-center gap-1.5 text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+              <Upload className="h-3 w-3 shrink-0" strokeWidth={1.6} />
+              <span>Up to 3 pages for a 60s recap</span>
             </span>
           </>
         )}
