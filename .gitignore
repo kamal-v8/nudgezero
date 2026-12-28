@@ -3,7 +3,7 @@
 .env.local
 .env.*.local
 
-# Databases & telemetry
+# Databases & runtime data
 *.db
 *.db-journal
 *.db-wal
@@ -16,17 +16,9 @@ dist/
 client/dist/
 build/
 
-# Python caches
+# Python / temp / audio
 **/__pycache__/
 *.py[cod]
-
-# Generated demo previews, video render caches & large video binaries
-docs/demo/_preview/
-docs/videos/*.mp4
-motion/cache/
-motion/rt
-
-# Local uploads & temporary audio
 uploads/
 server/uploads/
 *.wav
@@ -34,13 +26,12 @@ server/uploads/
 *.webm
 *.m4a
 
-# Railway local config
+# Local tooling & archived scratch files
 .railway/
-
-# Personal screenshots / agent skill cache
-sarvam-hackathon-rank.png
 .agents/
+trash/
 design-site/
+sarvam-hackathon-rank.png
 
 # OS / Editor
 .DS_Store
@@ -48,4 +39,3 @@ design-site/
 .idea/
 *.log
 *.tsbuildinfo
-client/tsconfig.tsbuildinfo
