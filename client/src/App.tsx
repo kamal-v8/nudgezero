@@ -72,7 +72,8 @@ const SAMPLES: PaletteSample[] = [
 ];
 
 const ENGINE_SERVICES = [
-  { name: 'Saaras v4', role: 'Speech-to-text across 23 languages' },
+  { name: 'Saaras v4', role: 'Raw voice rant speech-to-text' },
+  { name: 'Sarvam Dictate', role: 'Clean punctuated voice dictation' },
   { name: 'Mayura Translate', role: 'Language ID and Indic normalization' },
   { name: 'Sarvam Prism', role: 'Calibrated blocker diagnosis' },
   { name: 'EmbeddingGemma 2', role: 'Semantic memory of past wins' },

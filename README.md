@@ -8,7 +8,7 @@ Built solo for the **Sarvam AI Year-End Hackathon** (Resolution 05: Stop Procras
 | Live App | https://nudgezero-production.up.railway.app |
 | Demo Video | [Watch on YouTube](https://youtu.be/coOXJLTJc7k) |
 | Track | Resolution 05: Stop Procrastinating |
-| Sarvam APIs | **7 distinct products** wired end-to-end |
+| Sarvam APIs | **8 distinct products** wired end-to-end |
 | Languages | **10 Indian languages** + English and code-mix |
 
 ---
@@ -38,7 +38,7 @@ NudgeZero replaces guilt-inducing streak trackers with a calm, voice-first loop 
 
 ---
 
-## Architecture and 7-API Sarvam Pipeline
+## Architecture and 8-API Sarvam Pipeline
 
 ```mermaid
 flowchart LR
@@ -62,6 +62,7 @@ flowchart LR
 | Product | Module | Responsibility | Observed Latency | Est. Cost |
 | :--- | :--- | :--- | :--- | :--- |
 | **Saaras v4** | `server/services/sarvam/saaras.js` | Voice codemix transcription (30s REST cap, cross-browser MIME normalization) | 700 to 1,000 ms | Rs 0.49 / min |
+| **Sarvam Dictate** | `server/services/sarvam/dictate.js` | Clean punctuated voice dictation (`POST /v2/dictate`, `or-IN` for Odia, `degraded` check) powering voice plan adjustments & `/api/dictate` | ~600 to 1,100 ms | Rs 0.50 / min (unbilled if degraded) |
 | **Mayura / Sarvam Translate** | `server/services/sarvam/translate.js` | Runs inside `/api/nudge`: language ID (`/text-lid`) + Indic-to-English normalization before Prism + on-demand 10-language translation (`mode: formal`, auto-LID resolution) | 799 to 1,256 ms | Rs 2 / 1K chars (LID Rs 0.35 / 1K) |
 | **Sarvam Prism** | `server/services/sarvam/prism.js` | Single batched call returning `blocker_type`, `mode`, `should_shrink`, and `friction_score` probabilities | 140 to 182 ms | Rs 4 / 1M in, Rs 0 out |
 | **EmbeddingGemma 2** | `server/services/sarvam/embeddings.js` | Semantic memory recall (`POST /v2/embeddings`, 256d client-truncated unit vectors) resurfacing past similar moves & completed wins | ~200 to 400 ms | Rs 2 / 1M in, Rs 0 out |

@@ -39,6 +39,7 @@ import {
   LIMITS,
   extractHttpStatus,
 } from './middleware/guardrails.js';
+import { dictateClip } from './services/sarvam/dictate.js';
 import { extractBookExcerpt } from './services/sarvam/documentAi.js';
 import { embedText, findBestMemoryMatch } from './services/sarvam/embeddings.js';
 import {
@@ -116,6 +117,7 @@ app.get('/api/health', (_req, res) => {
       'translate',
       'document-ai',
       'embeddinggemma-2',
+      'dictate-v1',
     ],
     limits: {
       maxAudioSeconds: LIMITS.maxAudioSeconds,
@@ -476,23 +478,24 @@ app.post('/api/nudge/refine', utilityLimit, spendGuard, audioUpload.single('audi
     let extraCost = 0;
 
     if (req.file) {
-      const tStt = Date.now();
-      const stt = await transcribeAudio({
+      const tDict = Date.now();
+      const dict = await dictateClip({
         buffer: req.file.buffer,
         filename: req.file.originalname || 'adjust.webm',
         mimeType: req.file.mimetype || 'audio/webm',
-        languageCode: languageCode === 'auto' ? undefined : languageCode,
+        languageCode: languageCode === 'auto' ? 'auto' : languageCode,
         mode: 'codemix',
+        stylePreset: 'clean',
         durationSec: req.body?.durationSec ? Number(req.body.durationSec) : undefined,
       });
-      instruction = stt.transcript;
-      extraCost += stt.estimatedCostInr;
+      instruction = dict.text;
+      extraCost += dict.estimatedCostInr;
       extraTrace.push({
-        service: 'Saaras v4',
-        step: 'Adjust Voice STT',
-        latencyMs: Date.now() - tStt,
-        estimatedCostInr: stt.estimatedCostInr,
-        detail: stt.languageCode,
+        service: 'Sarvam Dictate',
+        step: 'Clean Voice Adjust',
+        latencyMs: Date.now() - tDict,
+        estimatedCostInr: dict.estimatedCostInr,
+        detail: dict.degraded ? `fallback (${dict.degraded})` : dict.languageCode,
       });
     }
 
@@ -839,6 +842,31 @@ app.post('/api/books/recall', nudgeLimit, spendGuard, audioUpload.single('audio'
       feedback,
       trace: sanitizeTraceForPublic(trace),
     });
+  } catch (err) {
+    handleError(res, err);
+  }
+});
+
+// Clean voice-to-text dictation (filler removal + punctuation) via Sarvam Dictate
+app.post('/api/dictate', utilityLimit, spendGuard, audioUpload.single('audio'), async (req, res) => {
+  try {
+    if (!req.file) {
+      throw new GuardrailError('Please attach an audio recording to dictate.', 400, 'EMPTY_AUDIO');
+    }
+    const languageCode = req.body?.languageCode || 'auto';
+    const stylePreset = req.body?.stylePreset || 'clean';
+    const result = await dictateClip({
+      buffer: req.file.buffer,
+      filename: req.file.originalname || 'dictate.webm',
+      mimeType: req.file.mimetype || 'audio/webm',
+      languageCode,
+      mode: 'codemix',
+      stylePreset,
+      styleRules: req.body?.styleRules || '',
+      durationSec: req.body?.durationSec ? Number(req.body.durationSec) : undefined,
+    });
+    const { estimatedCostInr: _c, ...publicResult } = result;
+    res.json(publicResult);
   } catch (err) {
     handleError(res, err);
   }
