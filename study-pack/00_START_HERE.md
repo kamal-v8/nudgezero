@@ -17,15 +17,15 @@ Use this folder to **actually understand NudgeZero inside-out** (for yourself an
 
 ## Suggested Reading / Teaching Order
 
-1. `01_SYSTEM_ARCHITECTURE.md` — Big picture flow, all 15 endpoints, and frontend components.
-2. `02_SARVAM_6_APIS_AND_GOTCHAS.md` — All 6 Sarvam products + real SDK bugs/fixes (judges love hearing these!).
+1. `01_SYSTEM_ARCHITECTURE.md` — Big picture flow, all 18 endpoints, and frontend components.
+2. `02_SARVAM_8_APIS_AND_GOTCHAS.md` — All 8 Sarvam products + real SDK bugs/fixes (judges love hearing these!).
 3. `03_SECURITY_AND_GUARDRAILS.md` — How your 1,000-credit budget stays safe publicly.
-4. `04_GAPS_AND_GRILL_TOPICS.md` — Honest weaknesses + concrete upgrade ideas to stress-test with `/grill-me`.
+4. `04_GAPS_AND_GRILL_TOPICS.md` — Current trade-offs + upgrade ideas to stress-test with `/grill-me`.
 
 ---
 
 ## One-Line Pitch
 
-> NudgeZero turns a messy 5–30 second voice rant (in English or 10 Indian languages) into a **calibrated psychological blocker diagnosis**, a **short spoken voice nudge**, and an **immediately doable starter move** — so you start in 10 seconds without guilt or broken streaks.
+> NudgeZero turns a messy rant in any Indian language into a **calibrated blocker diagnosis**, a **past-win memory match**, a **tailored multi-step action plan you can talk back to**, and a **spoken coach** — so you start moving in ten seconds with zero guilt.
 
 *Grounded in Pychyl & Sirois's mood-regulation model of procrastination (people avoid tasks because of ambiguity, activation dread, perfectionism, or delayed reward — not laziness).*
