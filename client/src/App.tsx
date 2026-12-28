@@ -626,7 +626,7 @@ export default function App() {
       </header>
 
       {/* Main Single-Column Stage (no z-index so child fixed modals stack above z-30 header/nav) */}
-      <main className="relative flex w-full flex-1 flex-col pb-24 lg:pb-24">
+      <main className="relative flex w-full flex-1 flex-col pb-32 lg:pb-28">
         <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col px-5 pt-5 sm:px-6 lg:pt-7">
           {/* TAB 1: SPEAK */}
           {tab === 'speak' && (
@@ -832,7 +832,8 @@ export default function App() {
                   </button>
                 </form>
 
-                {/* Sample Prompts — clean hairline index (Resume history removed from home) */}
+                {/* Sample Prompts — hide while clarifying interview is open so composer stays clear of bottom dock */}
+                {clarifyQuestions.length === 0 && (
                 <div className="divide-y border-t border-b" style={{ borderColor: 'var(--nz-border)' }}>
                   {SAMPLES.map((sample) => (
                     <button
@@ -852,6 +853,7 @@ export default function App() {
                     </button>
                   ))}
                 </div>
+                )}
               </div>
             </section>
           )}

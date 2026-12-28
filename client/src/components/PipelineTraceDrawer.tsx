@@ -44,7 +44,7 @@ export function PipelineTraceDrawer({
         role="dialog"
         aria-modal="true"
         aria-label="Pipeline trace"
-        className="nz-modal w-full max-w-lg p-6 animate-rise"
+        className="nz-modal max-h-[85dvh] w-full max-w-lg overflow-y-auto p-6 animate-rise"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-5">

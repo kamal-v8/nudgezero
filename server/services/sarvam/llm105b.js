@@ -185,7 +185,7 @@ export async function generateExecutionArtifact({
 
   const contextBlock =
     contextAnswers && Object.keys(contextAnswers).length > 0
-      ? `USER CLARIFICATIONS (tailor the entire plan to these!): ${JSON.stringify(contextAnswers)}`
+      ? `USER CLARIFICATIONS (strictly honor these constraints — especially durationMinutes and timerSeconds = durationMinutes * 60!): ${JSON.stringify(contextAnswers)}`
       : '';
 
   const userPrompt = [

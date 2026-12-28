@@ -774,7 +774,7 @@ export function ActionArtifactCard({
             type="text"
             value={adjustText}
             onChange={(e) => setAdjustText(e.target.value)}
-            placeholder="Talk back: no dumbbells, shorter, harder..."
+            placeholder="Talk back: adjust this plan"
             disabled={adjusting}
             className="min-h-10 min-w-0 flex-1 bg-transparent text-[13.5px] outline-none"
             style={{ color: 'var(--nz-ink)' }}
