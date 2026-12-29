@@ -123,7 +123,7 @@ export function FocusTimer({
             className="flex h-9 w-9 items-center justify-center rounded-full transition"
             style={{ background: 'var(--nz-surface-elevated)', color: 'var(--nz-ink-muted)' }}
           >
-            <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.7} />
+            <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.6} />
           </button>
         </div>
 

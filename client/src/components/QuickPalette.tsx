@@ -117,8 +117,8 @@ export function QuickPalette({
                       onSelectDesign(d.id);
                       onClose();
                     }}
-                    className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] transition"
-                    style={{ color: 'var(--nz-ink)' }}
+                    className="flex items-center gap-2 px-2.5 py-2 text-left text-[12px] transition hover:bg-[var(--nz-surface-hover)]"
+                    style={{ color: 'var(--nz-ink)', borderRadius: 'var(--nz-radius)' }}
                   >
                     <Palette className="h-3.5 w-3.5 shrink-0" style={{ color: d.swatches[2] }} strokeWidth={1.6} />
                     <span className="truncate">{d.name}</span>
@@ -141,8 +141,8 @@ export function QuickPalette({
                     onClose();
                     onRunSample(s);
                   }}
-                  className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition"
-                  style={{ color: 'var(--nz-ink)' }}
+                  className="flex w-full items-center gap-3 px-2.5 py-2 text-left text-[13px] transition hover:bg-[var(--nz-surface-hover)]"
+                  style={{ color: 'var(--nz-ink)', borderRadius: 'var(--nz-radius)' }}
                 >
                   <Zap className="h-3.5 w-3.5" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
                   <span className="truncate">{s.label}</span>
@@ -166,8 +166,8 @@ export function QuickPalette({
                       a.run();
                       onClose();
                     }}
-                    className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-[13px] transition"
-                    style={{ color: 'var(--nz-ink)' }}
+                    className="flex w-full items-center gap-3 px-2.5 py-2 text-left text-[13px] transition hover:bg-[var(--nz-surface-hover)]"
+                    style={{ color: 'var(--nz-ink)', borderRadius: 'var(--nz-radius)' }}
                   >
                     <Icon className="h-3.5 w-3.5" style={{ color: 'var(--nz-ink-muted)' }} strokeWidth={1.6} />
                     <span>{a.label}</span>
@@ -191,11 +191,11 @@ export function QuickPalette({
                       onSelectLang(l.code);
                       onClose();
                     }}
-                    className="flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-[12px] transition"
-                    style={{ color: 'var(--nz-ink-muted)' }}
+                    className="flex items-center justify-between px-2.5 py-2 text-left text-[12px] transition hover:bg-[var(--nz-surface-hover)]"
+                    style={{ color: 'var(--nz-ink-muted)', borderRadius: 'var(--nz-radius)' }}
                   >
                     <span className="flex items-center gap-2">
-                      <Globe className="h-3 w-3" strokeWidth={1.5} />
+                      <Globe className="h-3 w-3" strokeWidth={1.6} />
                       {l.label}
                     </span>
                     <span className="text-[11px]">{l.nativeLabel}</span>

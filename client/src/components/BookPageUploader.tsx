@@ -168,7 +168,7 @@ export function BookPageUploader({
             <div className="nz-accent-badge flex h-9 w-9 items-center justify-center sm:h-10 sm:w-10">
               <BookOpen className="h-4 w-4" strokeWidth={1.6} />
             </div>
-            <span className="text-[13.5px] font-medium sm:text-[14px]" style={{ color: 'var(--nz-ink)' }}>
+            <span className="text-[14px] font-medium" style={{ color: 'var(--nz-ink)' }}>
               Upload book PDF or page photo
             </span>
             <span className="inline-flex items-center justify-center gap-1.5 text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>

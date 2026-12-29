@@ -357,7 +357,7 @@ export function ActionArtifactCard({
             borderRadius: 'var(--nz-radius)',
           }}
         >
-          <span className="flex min-w-0 items-center gap-2 text-[12.5px]" style={{ color: 'var(--nz-ink-muted)' }}>
+          <span className="flex min-w-0 items-center gap-2 text-[13px]" style={{ color: 'var(--nz-ink-muted)' }}>
             <History className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
             <span className="truncate">
               Past {memoryMatch.completed ? 'win' : 'move'} ({memoryMatch.similarityPct}% match):{' '}
@@ -434,7 +434,7 @@ export function ActionArtifactCard({
                         border: checked ? 'none' : '1px solid var(--nz-border-strong)',
                       }}
                     >
-                      {checked && <Check className="h-3 w-3" strokeWidth={2.4} />}
+                      {checked && <Check className="h-3 w-3" strokeWidth={2.2} />}
                     </span>
                     <div>
                       <p
@@ -491,7 +491,7 @@ export function ActionArtifactCard({
                         border: checked ? 'none' : '1px solid var(--nz-border-strong)',
                       }}
                     >
-                      {checked && <Check className="h-3 w-3" strokeWidth={2.4} />}
+                      {checked && <Check className="h-3 w-3" strokeWidth={2.2} />}
                     </span>
                     <span
                       className={`text-[15px] ${checked ? 'line-through opacity-50' : ''}`}
@@ -693,7 +693,7 @@ export function ActionArtifactCard({
               onClick={() => handleCopy(activeDraft)}
               className="nz-btn-primary flex min-h-11 items-center gap-2 px-5 text-[14px] font-medium"
             >
-              {copied ? <Check className="h-4 w-4" strokeWidth={1.8} /> : <Copy className="h-4 w-4" strokeWidth={1.6} />}
+              {copied ? <Check className="h-4 w-4" strokeWidth={2.2} /> : <Copy className="h-4 w-4" strokeWidth={1.6} />}
               {copied ? 'Copied' : 'Copy post'}
             </button>
             {postTab === 'x' && (
@@ -776,7 +776,7 @@ export function ActionArtifactCard({
             onChange={(e) => setAdjustText(e.target.value)}
             placeholder="Talk back: adjust this plan"
             disabled={adjusting}
-            className="min-h-10 min-w-0 flex-1 bg-transparent text-[13.5px] outline-none"
+            className="min-h-10 min-w-0 flex-1 bg-transparent text-[14px] outline-none"
             style={{ color: 'var(--nz-ink)' }}
           />
           <button
@@ -803,9 +803,9 @@ export function ActionArtifactCard({
             className="nz-btn-primary flex h-9 w-9 shrink-0 items-center justify-center disabled:opacity-40"
           >
             {adjusting ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.8} />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.6} />
             ) : (
-              <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.9} />
+              <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.6} />
             )}
           </button>
         </form>

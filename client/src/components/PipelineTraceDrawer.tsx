@@ -66,8 +66,7 @@ export function PipelineTraceDrawer({
           {metrics.map((m) => (
             <div
               key={m.label}
-              className="p-3.5"
-              style={{ background: 'var(--nz-surface-elevated)', borderRadius: 'var(--nz-radius)' }}
+              className="nz-surface-inset p-3.5"
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>{m.label}</span>
@@ -91,7 +90,7 @@ export function PipelineTraceDrawer({
           ))}
         </div>
 
-        <div className="divide-y px-4" style={{ background: 'var(--nz-surface-elevated)', borderRadius: 'var(--nz-radius)', borderColor: 'var(--nz-border)' }}>
+        <div className="nz-surface-inset divide-y px-4" style={{ borderColor: 'var(--nz-border)' }}>
           {trace.map((item, idx) => (
             <div
               key={`${item.service}-${idx}`}

@@ -326,6 +326,17 @@
   --nz-selection: rgba(74, 222, 128, 0.28);
 }
 
+/* Global structural & optical rhythm tokens (shared across all 8 editions) */
+:root {
+  --nz-border-w: 1px;
+  --nz-pad-card: 20px;
+  --nz-pad-card-sm: 16px;
+  --nz-gap-stack: 16px;
+  --nz-gap-group: 8px;
+  --nz-hit-min: 44px;
+  --nz-radius-inner: calc(var(--nz-radius) - 4px);
+}
+
 /* ==========================================================================
    Semantic Utility Classes consuming active design tokens
    ========================================================================== */
@@ -378,14 +389,37 @@ body {
   background: var(--nz-surface);
   backdrop-filter: var(--nz-blur);
   -webkit-backdrop-filter: var(--nz-blur);
-  border: 1px solid var(--nz-border);
+  border: var(--nz-border-w) solid var(--nz-border);
   border-radius: var(--nz-radius);
   box-shadow: var(--nz-card-shadow);
 }
 
+.nz-surface-inset {
+  background: var(--nz-surface-elevated);
+  border: var(--nz-border-w) solid var(--nz-border);
+  border-radius: var(--nz-radius-inner, 10px);
+}
+
+.nz-option {
+  background: var(--nz-surface-elevated);
+  border: var(--nz-border-w) solid var(--nz-border);
+  border-radius: var(--nz-radius);
+  color: var(--nz-ink);
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.nz-option:hover {
+  border-color: var(--nz-border-strong);
+}
+
+.nz-option[data-active="true"] {
+  background: var(--nz-accent-soft);
+  border-color: var(--nz-accent);
+}
+
 .nz-modal {
   background: var(--nz-surface-solid);
-  border: 1px solid var(--nz-border-strong);
+  border: var(--nz-border-w) solid var(--nz-border-strong);
   border-radius: var(--nz-radius);
   box-shadow: var(--nz-shadow);
 }
@@ -394,9 +428,15 @@ body {
   background: var(--nz-surface);
   backdrop-filter: var(--nz-blur);
   -webkit-backdrop-filter: var(--nz-blur);
-  border: 1px solid var(--nz-border);
+  border: var(--nz-border-w) solid var(--nz-border);
   border-radius: var(--nz-radius-pill);
   color: var(--nz-ink);
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
+}
+
+.nz-pill:hover:not(:disabled) {
+  border-color: var(--nz-border-strong);
+  background: var(--nz-surface-elevated);
 }
 
 .nz-interactive {

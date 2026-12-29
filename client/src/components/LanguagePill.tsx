@@ -42,7 +42,7 @@ export function LanguagePill({
         aria-haspopup="listbox"
         className="nz-pill flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap px-3.5 text-[13px] font-medium transition hover:opacity-90"
       >
-        <Globe className="h-3.5 w-3.5" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.7} />
+        <Globe className="h-3.5 w-3.5" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
         <span>{selected === 'auto' ? 'Auto mix' : current.nativeLabel || current.label}</span>
         <ChevronDown className="h-3.5 w-3.5" style={{ color: 'var(--nz-ink-muted)' }} strokeWidth={1.6} />
       </button>
@@ -73,7 +73,7 @@ export function LanguagePill({
               }}
             >
               <span>Auto detect / code-mix</span>
-              {selected === 'auto' && <Check className="h-4 w-4" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.8} />}
+              {selected === 'auto' && <Check className="h-4 w-4" style={{ color: 'var(--nz-accent)' }} strokeWidth={2.2} />}
             </button>
             <div className="my-1.5 h-px" style={{ background: 'var(--nz-border)' }} />
             {languages.map((lang) => {

@@ -73,7 +73,7 @@ export function DesignStudio({ activeDesign, onSelect, open, onClose }: DesignSt
                     style={{
                       background: design.swatches[0],
                       color: design.mode === 'dark' ? '#F5F5F7' : '#18181B',
-                      borderRadius: design.id === 'swiss' ? '0px' : '14px',
+                      borderRadius: design.id === 'swiss' ? '0px' : 'var(--nz-radius)',
                       border: selected
                         ? `2px solid ${design.swatches[2]}`
                         : design.id === 'swiss'
@@ -96,13 +96,13 @@ export function DesignStudio({ activeDesign, onSelect, open, onClose }: DesignSt
 
                     <div className="mt-4">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-[12.5px] font-semibold leading-snug sm:whitespace-nowrap sm:text-[13.5px]">{design.name}</p>
+                        <p className="text-[13px] font-semibold leading-snug sm:whitespace-nowrap sm:text-[14px]">{design.name}</p>
                         {selected && (
                           <span
                             className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full"
                             style={{ backgroundColor: design.swatches[2], color: design.mode === 'dark' ? '#0C0C0E' : '#FFFFFF' }}
                           >
-                            <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
+                            <Check className="h-2.5 w-2.5" strokeWidth={2.2} />
                           </span>
                         )}
                       </div>

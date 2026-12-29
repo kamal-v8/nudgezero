@@ -644,7 +644,7 @@ export default function App() {
                     ? 'Speak it. Begin small.'
                     : 'Rant it out. Move in ten.'}
                 </h1>
-                <p className="text-[13.5px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                <p className="text-[14px]" style={{ color: 'var(--nz-ink-muted)' }}>
                   Voice to blocker diagnosis, tailored plan, and spoken coach
                 </p>
               </div>
@@ -723,7 +723,7 @@ export default function App() {
                     <div className="space-y-3">
                       {clarifyQuestions.map((q) => (
                         <div key={q.key} className="space-y-1.5">
-                          <p className="text-[12.5px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+                          <p className="text-[12px] font-medium" style={{ color: 'var(--nz-ink)' }}>
                             {q.label}
                           </p>
                           <div className="flex flex-wrap gap-1.5">
@@ -739,7 +739,7 @@ export default function App() {
                                       [q.key]: opt,
                                     }))
                                   }
-                                  className="min-h-8 px-3 text-[12.5px] font-medium transition"
+                                  className="min-h-9 px-3.5 text-[13px] font-medium transition"
                                   style={{
                                     borderRadius: 'var(--nz-radius-pill)',
                                     background: picked ? 'var(--nz-btn-primary-bg)' : 'var(--nz-surface-elevated)',
@@ -770,7 +770,7 @@ export default function App() {
                           setClarifyQuestions([]);
                           setClarifyAnswers({});
                         }}
-                        className="min-h-9 px-3 text-[12.5px]"
+                        className="min-h-9 px-3 text-[13px]"
                         style={{ color: 'var(--nz-ink-muted)' }}
                       >
                         Cancel
@@ -804,7 +804,7 @@ export default function App() {
                       type="button"
                       disabled={clarifying || loading}
                       onClick={handleAskClarify}
-                      className="shrink-0 rounded-full px-2.5 py-1.5 text-[11.5px] font-medium transition hover:opacity-85 disabled:opacity-40"
+                      className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-medium transition hover:opacity-85 disabled:opacity-40"
                       style={{
                         background: 'var(--nz-surface-elevated)',
                         color: 'var(--nz-ink-muted)',
@@ -828,7 +828,7 @@ export default function App() {
                     aria-label="Send"
                     className="nz-btn-primary flex h-11 w-11 shrink-0 items-center justify-center disabled:opacity-40"
                   >
-                    <ArrowUp className="h-4 w-4" strokeWidth={1.9} />
+                    <ArrowUp className="h-4 w-4" strokeWidth={1.6} />
                   </button>
                 </form>
 
@@ -844,7 +844,7 @@ export default function App() {
                       className="nz-row flex min-h-9 w-full items-center justify-between gap-4 px-1 py-1.5 text-left disabled:opacity-40 sm:min-h-11 sm:py-2"
                       style={{ borderColor: 'var(--nz-border)' }}
                     >
-                      <span className="truncate text-[13.5px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                      <span className="truncate text-[14px]" style={{ color: 'var(--nz-ink-muted)' }}>
                         {sample.label.replace(/\s*\([^)]+\)\s*$/, '')}
                       </span>
                       <span className="shrink-0 text-[12px]" style={{ color: 'var(--nz-ink-dim)' }}>
@@ -997,13 +997,9 @@ export default function App() {
                       <button
                         key={d.id}
                         type="button"
+                        data-active={active}
                         onClick={() => setDesignId(d.id)}
-                        className="flex flex-col gap-1.5 p-3 text-left transition"
-                        style={{
-                          borderRadius: 'var(--nz-radius)',
-                          background: active ? 'var(--nz-accent-soft)' : 'var(--nz-surface-elevated)',
-                          border: active ? '1px solid var(--nz-accent)' : '1px solid var(--nz-border)',
-                        }}
+                        className="nz-option flex flex-col gap-1.5 p-3.5 text-left"
                       >
                         <div className="flex items-center gap-1">
                           {d.swatches.map((hex) => (
@@ -1029,17 +1025,12 @@ export default function App() {
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                     <button
                       type="button"
+                      data-active={selectedLang === 'auto'}
                       onClick={() => setSelectedLang('auto')}
-                      className="flex flex-col items-start gap-0.5 px-3 py-2.5 text-left transition sm:flex-row sm:items-center sm:justify-between sm:gap-2"
-                      style={{
-                        borderRadius: 'var(--nz-radius)',
-                        background: selectedLang === 'auto' ? 'var(--nz-accent-soft)' : 'var(--nz-surface-elevated)',
-                        border: selectedLang === 'auto' ? '1px solid var(--nz-accent)' : '1px solid var(--nz-border)',
-                        color: 'var(--nz-ink)',
-                      }}
+                      className="nz-option flex flex-col items-start gap-0.5 px-3.5 py-2.5 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-2"
                     >
                       <span className="truncate text-[13px]">Auto mix</span>
-                      <span className="shrink-0 text-[11px] opacity-70">Mix</span>
+                      <span className="shrink-0 text-[12px] opacity-70">Mix</span>
                     </button>
                     {languages.map((lang) => {
                       const active = selectedLang === lang.code;
@@ -1047,14 +1038,9 @@ export default function App() {
                         <button
                           key={lang.code}
                           type="button"
+                          data-active={active}
                           onClick={() => setSelectedLang(lang.code)}
-                          className="flex flex-col items-start gap-0.5 px-3 py-2.5 text-left transition sm:flex-row sm:items-center sm:justify-between sm:gap-2"
-                          style={{
-                            borderRadius: 'var(--nz-radius)',
-                            background: active ? 'var(--nz-accent-soft)' : 'var(--nz-surface-elevated)',
-                            border: active ? '1px solid var(--nz-accent)' : '1px solid var(--nz-border)',
-                            color: 'var(--nz-ink)',
-                          }}
+                          className="nz-option flex flex-col items-start gap-0.5 px-3.5 py-2.5 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-2"
                         >
                           <span className="truncate text-[13px]">{lang.label}</span>
                           <span className="shrink-0 text-[12px] opacity-80">{lang.nativeLabel}</span>
