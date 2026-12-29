@@ -203,8 +203,35 @@ export function ActionArtifactCard({
   async function handlePickTranslate(targetCode: string) {
     setTranslateOpen(false);
     setTranslateError(null);
-    const activePost = postTab === 'linkedin' ? editableLi : editableX;
-    const sourceText = activePost || spokenScript || artifact.firstPhysicalAction || artifact.title;
+    let sourceText = '';
+    if (artifact.mode === 'post') {
+      sourceText = postTab === 'linkedin' ? editableLi : editableX;
+    } else {
+      const parts: string[] = [];
+      if (artifact.title) parts.push(artifact.title);
+      if (artifact.quickBrief) parts.push(artifact.quickBrief);
+      if (artifact.firstPhysicalAction) parts.push(`First step: ${artifact.firstPhysicalAction}`);
+      if (Array.isArray(artifact.exercises) && artifact.exercises.length > 0) {
+        parts.push(
+          artifact.exercises
+            .map((ex, i) => `${i + 1}. ${ex.name} (${ex.sets}x${ex.reps})${ex.note ? ` - ${ex.note}` : ''}`)
+            .join('\n')
+        );
+      } else if (Array.isArray(artifact.steps) && artifact.steps.length > 0) {
+        parts.push(
+          artifact.steps
+            .map((s, i) => `${i + 1}. ${s.label} (${s.minutes}m)${s.detail ? ` - ${s.detail}` : ''}`)
+            .join('\n')
+        );
+      }
+      if (Array.isArray(artifact.recapPoints) && artifact.recapPoints.length > 0) {
+        parts.push(artifact.recapPoints.map((pt, i) => `${i + 1}. ${pt}`).join('\n'));
+      }
+      if (artifact.recallQuestion) parts.push(`Recall check: ${artifact.recallQuestion}`);
+      if (artifact.doneCheck) parts.push(`Done when: ${artifact.doneCheck}`);
+      sourceText = parts.join('\n\n').slice(0, 1950);
+    }
+    if (!sourceText) sourceText = spokenScript || artifact.title;
     if (!sourceText) return;
     const label = languages.find((l) => l.code === targetCode)?.label || targetCode;
     setTranslating(true);
@@ -953,25 +980,47 @@ export function ActionArtifactCard({
               Clear
             </button>
           </div>
-          <p className="text-[15px] leading-[1.55]">{translatedText}</p>
+          <p className="whitespace-pre-line text-[14px] leading-[1.6]">{translatedText}</p>
         </div>
       )}
 
-      {/* Inline Deepen / Clarify Flow (works for voice & text rants alike) */}
+      {/* High-impact, calm Personalize card (anti-slop: soft surface tint, zero glow, single action button) */}
       {onClarifyPlan && onRebuildWithAnswers && (
         <div className="space-y-2.5">
           {!clarifyOpen ? (
             <button
               type="button"
               onClick={handleOpenClarify}
-              className="nz-pill flex min-h-10 w-full items-center justify-between gap-3 px-4 text-left text-[13px] font-medium"
-              style={{ borderColor: 'var(--nz-border-strong)', color: 'var(--nz-ink)' }}
+              className="group flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition sm:px-5"
+              style={{
+                background: 'var(--nz-accent-soft)',
+                border: '1px solid color-mix(in srgb, var(--nz-accent) 44%, transparent)',
+                borderRadius: 'var(--nz-radius)',
+              }}
             >
-              <span className="flex items-center gap-2">
-                <HelpCircle className="h-4 w-4 shrink-0" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
-                Want a sharper plan? Answer 3–4 quick questions
-              </span>
-              <span className="shrink-0 text-[12px]" style={{ color: 'var(--nz-accent-text)' }}>
+              <div className="flex min-w-0 items-start gap-3">
+                <HelpCircle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  style={{ color: 'var(--nz-accent-text)' }}
+                  strokeWidth={1.6}
+                />
+                <div className="min-w-0">
+                  <p className="text-[14px] font-medium leading-snug" style={{ color: 'var(--nz-ink)' }}>
+                    Plan feel off?
+                  </p>
+                  <p className="mt-0.5 text-[12px] leading-snug" style={{ color: 'var(--nz-ink-muted)' }}>
+                    Answer 3 quick questions to tailor this to you.
+                  </p>
+                </div>
+              </div>
+              <span
+                className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap px-4 text-[13px] font-medium transition group-hover:opacity-90"
+                style={{
+                  background: 'var(--nz-accent)',
+                  color: 'var(--nz-accent-ink)',
+                  borderRadius: 'var(--nz-radius-pill)',
+                }}
+              >
                 Personalize
               </span>
             </button>
