@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  HelpCircle,
   History,
   Languages,
   Loader2,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import type {
   AudioPayload,
+  ClarifyQuestion,
   Diagnosis,
   ExecutionArtifact,
   LanguageOption,
@@ -40,6 +42,8 @@ interface ActionArtifactCardProps {
   onTranslate: (targetCode: string, text: string) => Promise<string>;
   onShrinkFurther: () => Promise<void>;
   onRefinePlan: (payload: { instruction?: string; audioBlob?: Blob; durationSec?: number }) => Promise<void>;
+  onClarifyPlan?: () => Promise<ClarifyQuestion[]>;
+  onRebuildWithAnswers?: (answers: Record<string, string>) => Promise<void>;
   onOpenMemory?: (id: number) => void;
   onCheckRecall: (payload: { answer?: string; audioBlob?: Blob; durationSec?: number }) => Promise<RecallFeedback>;
   onUserGesture?: () => void;
@@ -69,6 +73,8 @@ export function ActionArtifactCard({
   onTranslate,
   onShrinkFurther,
   onRefinePlan,
+  onClarifyPlan,
+  onRebuildWithAnswers,
   onOpenMemory,
   onCheckRecall,
   onUserGesture,
@@ -96,6 +102,12 @@ export function ActionArtifactCard({
   const adjustRecorderRef = useRef<MediaRecorder | null>(null);
   const adjustChunksRef = useRef<BlobPart[]>([]);
   const adjustStartRef = useRef<number>(0);
+  const [clarifyOpen, setClarifyOpen] = useState(false);
+  const [clarifyLoading, setClarifyLoading] = useState(false);
+  const [clarifyQs, setClarifyQs] = useState<ClarifyQuestion[]>([]);
+  const [clarifyAnswers, setClarifyAnswers] = useState<Record<string, string>>({});
+  const [clarifyExtra, setClarifyExtra] = useState('');
+  const [clarifyError, setClarifyError] = useState<string | null>(null);
 
   const [recallText, setRecallText] = useState('');
   const [checkingRecall, setCheckingRecall] = useState(false);
@@ -113,6 +125,11 @@ export function ActionArtifactCard({
     setTranslatedLang(null);
     setTranslateError(null);
     setTranslateOpen(false);
+    setClarifyOpen(false);
+    setClarifyQs([]);
+    setClarifyAnswers({});
+    setClarifyExtra('');
+    setClarifyError(null);
     setCopied(false);
     setPostTab('x');
     setRecallText('');
@@ -172,6 +189,33 @@ export function ActionArtifactCard({
     } finally {
       setTranslating(false);
     }
+  }
+
+  async function handleOpenClarify() {
+    if (!onClarifyPlan || clarifyLoading) return;
+    onUserGesture?.();
+    setClarifyError(null);
+    setClarifyOpen(true);
+    if (clarifyQs.length > 0) return;
+    setClarifyLoading(true);
+    try {
+      const qs = await onClarifyPlan();
+      setClarifyQs(qs);
+    } catch (err) {
+      setClarifyError(err instanceof Error ? err.message : 'Could not load follow-up questions.');
+    } finally {
+      setClarifyLoading(false);
+    }
+  }
+
+  async function handleApplyClarify() {
+    if (!onRebuildWithAnswers) return;
+    const merged: Record<string, string> = { ...clarifyAnswers };
+    if (clarifyExtra.trim()) merged.note = clarifyExtra.trim();
+    if (Object.keys(merged).length === 0) return;
+    setClarifyOpen(false);
+    setClarifyError(null);
+    await onRebuildWithAnswers(merged);
   }
 
   async function handleShrink() {
@@ -388,6 +432,18 @@ export function ActionArtifactCard({
         </>
       )}
 
+      {/* Plain-English Starter Brief (gives real substance right inside the card) */}
+      {artifact.quickBrief && (
+        <div className="nz-surface px-5 py-4">
+          <p className="text-[12px] font-medium" style={{ color: 'var(--nz-ink-muted)' }}>
+            Start here
+          </p>
+          <p className="mt-1.5 text-[15px] leading-[1.6]" style={{ color: 'var(--nz-ink)' }}>
+            {artifact.quickBrief}
+          </p>
+        </div>
+      )}
+
       {/* First Physical 10s Move — clean tonal row, no one-sided bar */}
       {artifact.firstPhysicalAction && (
         <div
@@ -482,9 +538,9 @@ export function ActionArtifactCard({
                   className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-3.5 text-left transition"
                   style={{ borderColor: 'var(--nz-border)' }}
                 >
-                  <span className="flex items-center gap-3.5">
+                  <span className="flex min-w-0 items-start gap-3.5">
                     <span
-                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition"
+                      className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition"
                       style={{
                         background: checked ? 'var(--nz-accent)' : 'var(--nz-surface-elevated)',
                         color: checked ? 'var(--nz-accent-ink)' : 'transparent',
@@ -493,11 +549,21 @@ export function ActionArtifactCard({
                     >
                       {checked && <Check className="h-3 w-3" strokeWidth={2.2} />}
                     </span>
-                    <span
-                      className={`text-[15px] ${checked ? 'line-through opacity-50' : ''}`}
-                      style={{ color: 'var(--nz-ink)' }}
-                    >
-                      {step.label}
+                    <span className="min-w-0">
+                      <span
+                        className={`block text-[15px] leading-[1.45] ${checked ? 'line-through opacity-50' : ''}`}
+                        style={{ color: 'var(--nz-ink)' }}
+                      >
+                        {step.label}
+                      </span>
+                      {step.detail && (
+                        <span
+                          className={`mt-0.5 block text-[13px] leading-[1.45] ${checked ? 'opacity-40' : ''}`}
+                          style={{ color: 'var(--nz-ink-muted)' }}
+                        >
+                          {step.detail}
+                        </span>
+                      )}
                     </span>
                   </span>
                   <span className="nz-mono shrink-0 text-[12px] tabular-nums" style={{ color: 'var(--nz-ink-muted)' }}>
@@ -507,6 +573,17 @@ export function ActionArtifactCard({
               );
             })}
           </div>
+          {artifact.doneCheck && (
+            <div
+              className="border-t px-5 py-3"
+              style={{ borderColor: 'var(--nz-border)', background: 'var(--nz-surface-elevated)' }}
+            >
+              <p className="text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                <span className="font-medium" style={{ color: 'var(--nz-accent-text)' }}>Done when: </span>
+                {artifact.doneCheck}
+              </p>
+            </div>
+          )}
         </div>
       )}
 
@@ -760,6 +837,113 @@ export function ActionArtifactCard({
             </button>
           </div>
           <p className="text-[15px] leading-[1.55]">{translatedText}</p>
+        </div>
+      )}
+
+      {/* Inline Deepen / Clarify Flow (works for voice & text rants alike) */}
+      {onClarifyPlan && onRebuildWithAnswers && (
+        <div className="space-y-2.5">
+          {!clarifyOpen ? (
+            <button
+              type="button"
+              onClick={handleOpenClarify}
+              className="nz-pill flex min-h-10 w-full items-center justify-between gap-3 px-4 text-left text-[13px] font-medium"
+              style={{ borderColor: 'var(--nz-border-strong)', color: 'var(--nz-ink)' }}
+            >
+              <span className="flex items-center gap-2">
+                <HelpCircle className="h-4 w-4 shrink-0" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
+                Want a sharper plan? Answer 3–4 quick questions
+              </span>
+              <span className="shrink-0 text-[12px]" style={{ color: 'var(--nz-accent-text)' }}>
+                Personalize
+              </span>
+            </button>
+          ) : (
+            <div className="nz-surface space-y-4 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[13px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+                  Sharpen this plan
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setClarifyOpen(false)}
+                  className="text-[12px]"
+                  style={{ color: 'var(--nz-ink-muted)' }}
+                >
+                  Close
+                </button>
+              </div>
+              {clarifyLoading ? (
+                <div className="flex items-center gap-2 py-2 text-[13px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                  <Loader2 className="h-4 w-4 animate-spin" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
+                  Preparing quick questions
+                </div>
+              ) : clarifyError ? (
+                <p className="text-[13px]" style={{ color: 'var(--nz-accent-text)' }}>{clarifyError}</p>
+              ) : (
+                <>
+                  <div className="space-y-3">
+                    {clarifyQs.map((q) => (
+                      <div key={q.key} className="space-y-1.5">
+                        <p className="text-[12px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+                          {q.label}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {q.options.map((opt) => {
+                            const picked = clarifyAnswers[q.key] === opt;
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                onClick={() =>
+                                  setClarifyAnswers((prev) => ({
+                                    ...prev,
+                                    [q.key]: opt,
+                                  }))
+                                }
+                                className="min-h-9 px-3.5 text-[13px] font-medium transition"
+                                style={{
+                                  borderRadius: 'var(--nz-radius-pill)',
+                                  background: picked ? 'var(--nz-btn-primary-bg)' : 'var(--nz-surface-elevated)',
+                                  color: picked ? 'var(--nz-btn-primary-ink)' : 'var(--nz-ink-muted)',
+                                  border: `1px solid ${picked ? 'transparent' : 'var(--nz-border)'}`,
+                                }}
+                              >
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={clarifyExtra}
+                    onChange={(e) => setClarifyExtra(e.target.value)}
+                    placeholder="Optional detail (chapter, exact concept, constraint)"
+                    className="min-h-10 w-full px-3.5 text-[13px] outline-none"
+                    style={{
+                      background: 'var(--nz-surface-elevated)',
+                      color: 'var(--nz-ink)',
+                      borderRadius: 'var(--nz-radius)',
+                      border: '1px solid var(--nz-border)',
+                    }}
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleApplyClarify}
+                      disabled={Object.keys(clarifyAnswers).length === 0 && !clarifyExtra.trim()}
+                      className="nz-btn-primary min-h-9 px-4 text-[13px] font-medium disabled:opacity-40"
+                    >
+                      Rebuild tailored plan
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
 

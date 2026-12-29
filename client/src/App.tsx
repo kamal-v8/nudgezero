@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
+  CheckCircle2,
   ChevronRight,
   Clock,
+  Download,
   Info,
   Mic,
   Palette,
@@ -166,6 +168,20 @@ export default function App() {
   const [clarifying, setClarifying] = useState(false);
   const [clarifyQuestions, setClarifyQuestions] = useState<ClarifyQuestion[]>([]);
   const [clarifyAnswers, setClarifyAnswers] = useState<Record<string, string>>({});
+  const [clarifyExtra, setClarifyExtra] = useState('');
+  const [installPrompt, setInstallPrompt] = useState<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(() => {
+    try {
+      return (
+        window.matchMedia('(display-mode: standalone)').matches ||
+        Boolean((window.navigator as unknown as { standalone?: boolean }).standalone)
+      );
+    } catch {
+      return false;
+    }
+  });
+  const isIosSafari =
+    typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
 
   const textInputRef = useRef<HTMLInputElement | null>(null);
   const audioUnlockedRef = useRef(false);
@@ -212,9 +228,21 @@ export default function App() {
     }
     window.addEventListener('popstate', onPop);
     window.addEventListener('keydown', onKey);
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as unknown as { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> });
+    };
+    const onAppInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onAppInstalled);
     return () => {
       window.removeEventListener('popstate', onPop);
       window.removeEventListener('keydown', onKey);
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onAppInstalled);
     };
   }, []);
 
@@ -326,12 +354,53 @@ export default function App() {
     form.append('text', rantText.trim());
     form.append('languageCode', selectedLang);
     form.append('modeOverride', modeOverride);
-    if (withAnswers && Object.keys(withAnswers).length > 0) {
-      form.append('contextAnswers', JSON.stringify(withAnswers));
+    const mergedAnswers: Record<string, string> = { ...(withAnswers || {}) };
+    if (clarifyExtra.trim()) mergedAnswers.note = clarifyExtra.trim();
+    if (Object.keys(mergedAnswers).length > 0) {
+      form.append('contextAnswers', JSON.stringify(mergedAnswers));
     }
     setClarifyQuestions([]);
     setClarifyAnswers({});
+    setClarifyExtra('');
     await submitNudge(form);
+  }
+
+  async function handleClarifyFromMove(): Promise<ClarifyQuestion[]> {
+    if (!current) return [];
+    const res = await fetch('/api/nudge/clarify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: current.session.transcript,
+        modeOverride: current.diagnosis.mode || modeOverride,
+        languageCode: current.session.languageCode || selectedLang,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not generate follow-up questions.');
+    return Array.isArray(data.questions) ? data.questions : [];
+  }
+
+  async function handleRebuildWithAnswers(answers: Record<string, string>) {
+    if (!current) return;
+    const form = new FormData();
+    form.append('text', current.session.transcript);
+    form.append('languageCode', current.session.languageCode || selectedLang);
+    form.append('modeOverride', current.diagnosis.mode || 'auto');
+    form.append('contextAnswers', JSON.stringify(answers));
+    await submitNudge(form);
+  }
+
+  async function handleInstallApp() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    try {
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === 'accepted') setIsInstalled(true);
+    } catch {
+      // Optional
+    }
+    setInstallPrompt(null);
   }
 
   async function handleAskClarify() {
@@ -617,6 +686,17 @@ export default function App() {
           </button>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {!isInstalled && installPrompt && (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                className="nz-pill hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-[12px] font-medium lg:inline-flex"
+                style={{ borderColor: 'var(--nz-border-strong)', color: 'var(--nz-ink)' }}
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
+                Install app
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
@@ -773,6 +853,19 @@ export default function App() {
                         </div>
                       ))}
                     </div>
+                    <input
+                      type="text"
+                      value={clarifyExtra}
+                      onChange={(e) => setClarifyExtra(e.target.value)}
+                      placeholder="Optional detail (chapter, exact concept, constraint)"
+                      className="min-h-10 w-full px-3.5 text-[13px] outline-none"
+                      style={{
+                        background: 'var(--nz-surface-elevated)',
+                        color: 'var(--nz-ink)',
+                        borderRadius: 'var(--nz-radius)',
+                        border: '1px solid var(--nz-border)',
+                      }}
+                    />
                     <div className="flex items-center gap-2 pt-1">
                       <button
                         type="button"
@@ -787,6 +880,7 @@ export default function App() {
                         onClick={() => {
                           setClarifyQuestions([]);
                           setClarifyAnswers({});
+                          setClarifyExtra('');
                         }}
                         className="min-h-9 px-3 text-[13px]"
                         style={{ color: 'var(--nz-ink-muted)' }}
@@ -822,10 +916,11 @@ export default function App() {
                       type="button"
                       disabled={clarifying || loading}
                       onClick={handleAskClarify}
-                      className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-medium transition hover:opacity-85 disabled:opacity-40"
+                      className="shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-[12px] font-medium transition hover:opacity-85 disabled:opacity-40"
                       style={{
                         background: 'var(--nz-surface-elevated)',
-                        color: 'var(--nz-ink-muted)',
+                        borderColor: 'var(--nz-border-strong)',
+                        color: 'var(--nz-ink)',
                       }}
                     >
                       {clarifying ? '...' : 'Ask me'}
@@ -912,6 +1007,8 @@ export default function App() {
                   onTranslate={handleTranslate}
                   onShrinkFurther={handleShrinkFurther}
                   onRefinePlan={handleRefinePlan}
+                  onClarifyPlan={handleClarifyFromMove}
+                  onRebuildWithAnswers={handleRebuildWithAnswers}
                   onOpenMemory={handleOpenMemory}
                   onCheckRecall={handleCheckRecall}
                   onUserGesture={unlockAudio}
@@ -1135,6 +1232,43 @@ export default function App() {
                     </div>
                   ))}
                 </div>
+              </div>
+
+              {/* App / PWA Install Status */}
+              <div className="nz-surface flex items-center justify-between gap-4 p-5">
+                <div className="min-w-0">
+                  <p className="text-[15px] font-medium" style={{ color: 'var(--nz-ink)' }}>
+                    App
+                  </p>
+                  <p className="text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                    {isInstalled
+                      ? 'Installed on this device as a standalone app'
+                      : installPrompt
+                      ? 'Install NudgeZero on your home screen or desktop'
+                      : isIosSafari
+                      ? 'In Safari, tap Share then Add to Home Screen'
+                      : 'Open your browser menu and pick Install app'}
+                  </p>
+                </div>
+                {isInstalled ? (
+                  <span className="nz-accent-badge inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-[12px] font-medium">
+                    <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    Installed
+                  </span>
+                ) : installPrompt ? (
+                  <button
+                    type="button"
+                    onClick={handleInstallApp}
+                    className="nz-btn-primary inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-4 text-[13px] font-medium"
+                  >
+                    <Download className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    Install
+                  </button>
+                ) : (
+                  <span className="nz-pill shrink-0 whitespace-nowrap px-3 py-1.5 text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+                    PWA ready
+                  </span>
+                )}
               </div>
 
               {/* Data */}

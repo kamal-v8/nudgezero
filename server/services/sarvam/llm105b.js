@@ -84,16 +84,19 @@ function modeSchemaInstruction(mode) {
 }`;
     case 'skill':
       return `{
-  "title": "<short 3-6 word name for this 10-minute practice drill>",
-  "durationMinutes": 10,
-  "firstPhysicalAction": "<literal first action: open a specific file, tab, or command>",
+  "title": "<specific 4-7 word title naming the exact concept or drill>",
+  "durationMinutes": 15,
+  "quickBrief": "<2-3 crisp plain-English sentences teaching the core idea or analogy right here so the user understands it in 20 seconds WITHOUT leaving to Google it>",
+  "firstPhysicalAction": "<one concrete starter action done immediately using the brief above>",
   "steps": [
-    { "label": "<concrete verb-first step tailored to the skill>", "minutes": 3 },
-    { "label": "<second concrete hands-on step>", "minutes": 4 },
-    { "label": "<third tiny wrap-up or check step>", "minutes": 3 }
+    { "label": "<concrete verb-first step 1>", "minutes": 3, "detail": "<exact concept, example, command, or mini-comparison to look at>" },
+    { "label": "<concrete verb-first step 2>", "minutes": 4, "detail": "<exact thing to trace, write down, or run>" },
+    { "label": "<concrete verb-first step 3>", "minutes": 4, "detail": "<concrete hands-on mini-example or breakdown>" },
+    { "label": "<concrete verb-first step 4>", "minutes": 4, "detail": "<1-sentence self-check or mini-exercise to lock it in>" }
   ],
-  "timerSeconds": 600,
-  "spokenScript": "<calm, grounded 2-3 sentence spoken nudge under 320 chars in the target language>"
+  "doneCheck": "<1 concrete check proving this clicked today, e.g. explain X vs Y in one sentence>",
+  "timerSeconds": 900,
+  "spokenScript": "<grounded, useful 2-3 sentence spoken kickoff teaching the single core hook and kicking off step 1, under 340 chars>"
 }`;
     case 'post':
       return `{
@@ -107,16 +110,19 @@ function modeSchemaInstruction(mode) {
 }`;
     default:
       return `{
-  "title": "<short 3-6 word title naming the exact task the user mentioned>",
-  "durationMinutes": 10,
-  "firstPhysicalAction": "<one literal 10-second physical move tailored to what the user said>",
+  "title": "<specific 4-7 word title naming the exact task the user mentioned>",
+  "durationMinutes": 15,
+  "quickBrief": "<2 crisp sentences giving a real starting angle, mental model, or tiny example so the user is NOT stuck figuring out where to start>",
+  "firstPhysicalAction": "<one concrete starter action tailored to what the user said>",
   "steps": [
-    { "label": "<concrete verb-first action to start the task>", "minutes": 3 },
-    { "label": "<concrete core progress action for this task>", "minutes": 4 },
-    { "label": "<concrete finishing or checkpoint action>", "minutes": 3 }
+    { "label": "<concrete verb-first action 1>", "minutes": 3, "detail": "<exact detail or tiny example showing how>" },
+    { "label": "<concrete core progress action 2>", "minutes": 4, "detail": "<exact thing to write, trace, or complete>" },
+    { "label": "<concrete follow-through action 3>", "minutes": 4, "detail": "<exact next check or piece>" },
+    { "label": "<concrete wrap-up action 4>", "minutes": 4, "detail": "<quick self-check or checkpoint>" }
   ],
-  "timerSeconds": 600,
-  "spokenScript": "<calm, grounded 2-3 sentence spoken nudge under 320 chars in the target language>"
+  "doneCheck": "<1 concrete sentence stating what real progress looks like when done>",
+  "timerSeconds": 900,
+  "spokenScript": "<grounded, practical 2-3 sentence spoken kickoff under 340 chars in the target language>"
 }`;
   }
 }
@@ -174,13 +180,14 @@ export async function generateExecutionArtifact({
   const isBook = mode === 'books';
 
   const systemPrompt = [
-    'You are NudgeZero, a sharp anti-procrastination execution coach grounded in Pychyl & Sirois mood-regulation psychology.',
+    'You are NudgeZero, a sharp, genuinely practical anti-procrastination execution coach grounded in Pychyl & Sirois mood-regulation psychology.',
     'Never lecture, never mention streaks or guilt. Do NOT use em-dashes in any text.',
-    'Never output generic placeholders like "Step 1", "Step 2", or a thin 2-line answer. Build a practical, genuinely doable plan with concrete movements/steps, exact durations, and coaching cues.',
-    'Return ONLY a single valid JSON object matching the exact schema requested. No markdown fences, no extra prose.',
+    'CRITICAL QUALITY BAR: NEVER give hollow meta-advice like "search Google", "open a browser and look it up", "read one sentence", "close the tab", or "and stop". Users ask you so they do NOT have to figure out how to start alone.',
+    'When the user wants to learn, read, or understand a topic (even if they say "I am lazy" or "simplify it"): ACTUALLY teach the core hook right inside "quickBrief" using a crisp plain-English analogy, then break the session into 4 ordered, concrete steps with specific "detail" guidance (real sub-concepts, comparisons, mini-commands, or questions) and a tangible "doneCheck". Make it feel small AND genuinely worth doing.',
+    'Never output generic placeholders like "Step 1", "Step 2". Return ONLY a single valid JSON object matching the exact schema requested. No markdown fences, no extra prose.',
     isIndic
-      ? `Write "spokenScript" strictly in ${lang.label} (${lang.code}) using native script (keep technical loanwords in Latin if natural). Keep JSON keys in English. Write user-facing artifact fields (title, firstPhysicalAction, steps, exercises, recapPoints, recallQuestion, xDraft, linkedInDraft) in ${lang.label} using native script so the entire card is localized.`
-      : 'Write all values in crisp, calm, zero-fluff English.',
+      ? `Write "spokenScript" strictly in ${lang.label} (${lang.code}) using native script (keep technical loanwords in Latin if natural). Keep JSON keys in English. Write user-facing artifact fields (title, quickBrief, firstPhysicalAction, steps, doneCheck, exercises, recapPoints, recallQuestion, xDraft, linkedInDraft) in ${lang.label} using native script so the entire card is localized.`
+      : 'Write all values in crisp, calm, concrete, zero-fluff English.',
   ].join('\n');
 
   const contextBlock =
@@ -202,7 +209,7 @@ export async function generateExecutionArtifact({
   const { parsed, rawContent, inputTokens, outputTokens, estimatedCostInr } = await runJsonChat({
     systemPrompt,
     userPrompt,
-    maxTokens: isBook ? 1400 : 1250,
+    maxTokens: isBook ? 1550 : 1500,
     note: `Artifact ${mode} (${lang.code})`,
   });
 
@@ -246,19 +253,20 @@ export async function shrinkArtifactFurther({ transcript, artifact, languageCode
 
   const systemPrompt = [
     'You are NudgeZero. The user says the previous plan STILL feels too heavy right now.',
-    'Cut it down aggressively to a 2-minute ultra-minimal starter that takes almost zero willpower (example: "Put on gym shoes and do 10 bodyweight squats").',
+    'Cut it down to a genuine 2-minute mini-win that takes almost zero willpower AND still delivers real value (NEVER tell them to just Google it, read one sentence, or close the tab).',
+    'For learning/reading tasks, teach one crisp takeaway inside "quickBrief" and give 2 tiny concrete micro-steps with "detail".',
     'No guilt, no lecturing, no em-dashes. Return ONLY valid JSON.',
     isIndic
       ? `Write all user-facing values and spokenScript in ${lang.label} (${lang.code}) native script.`
-      : 'Write crisp, calm English.',
+      : 'Write crisp, calm, practical English.',
   ].join('\n');
 
   const userPrompt = [
     `ORIGINAL RANT: ${transcript || ''}`,
-    `PREVIOUS PLAN: ${JSON.stringify(artifact || {}).slice(0, 1000)}`,
+    `PREVIOUS PLAN: ${JSON.stringify(artifact || {}).slice(0, 1200)}`,
     mode === 'gym'
       ? `STRICT JSON:\n{\n  "title": "2-Minute Minimum Move",\n  "durationMinutes": 2,\n  "firstPhysicalAction": "Tiny 10-second physical action",\n  "exercises": [{ "name": "Single ultra-easy move", "sets": 1, "reps": "10 reps or 60s", "note": "Just start" }],\n  "workSeconds": 45,\n  "restSeconds": 15,\n  "timerSeconds": 120,\n  "spokenScript": "Short calm 2-sentence nudge under 220 chars."\n}`
-      : `STRICT JSON:\n{\n  "title": "2-Minute Starter",\n  "durationMinutes": 2,\n  "firstPhysicalAction": "Literal 10-second first physical step",\n  "steps": [{ "label": "One tiny step", "minutes": 2 }],\n  "timerSeconds": 120,\n  "spokenScript": "Short calm 2-sentence nudge under 220 chars."\n}`,
+      : `STRICT JSON:\n{\n  "title": "2-Minute Starter",\n  "durationMinutes": 2,\n  "quickBrief": "<1-2 crisp sentences giving one real idea or analogy right here>",\n  "firstPhysicalAction": "One tiny concrete starting action",\n  "steps": [\n    { "label": "Tiny concrete step 1", "minutes": 1, "detail": "Exact thing to read or trace from the brief above" },\n    { "label": "Tiny check step 2", "minutes": 1, "detail": "1-sentence takeaway or tiny mental test" }\n  ],\n  "doneCheck": "Say the core idea in your own words in 1 sentence",\n  "timerSeconds": 120,\n  "spokenScript": "Short calm 2-sentence nudge under 220 chars."\n}`,
   ].join('\n\n');
 
   const { parsed, inputTokens, outputTokens, estimatedCostInr } = await runJsonChat({
@@ -291,13 +299,52 @@ export async function shrinkArtifactFurther({ transcript, artifact, languageCode
   };
 }
 
-// Fast smart clarifying questions so vague rants get a tailored plan instead of a 2-line guess.
+// Fast smart domain-specific clarifying questions so vague rants get a tailored, solid plan.
 export async function generateClarifyQuestions({ transcript, mode = 'general', languageCode = 'en-IN' }) {
   const lang = resolveLanguage(languageCode);
   const isIndic = lang.code !== 'en-IN';
+  const lower = String(transcript || '').toLowerCase();
+  const inferredHint =
+    mode !== 'general'
+      ? mode
+      : /learn|study|read|book|chapter|infer|python|cuda|ml|math|exam|engineer|understand|explain|notes/.test(lower)
+      ? 'skill'
+      : /gym|workout|run|walk|exercise|pushup|squat|tired/.test(lower)
+      ? 'gym'
+      : /post|tweet|linkedin|write|blog|thread/.test(lower)
+      ? 'post'
+      : 'general';
+
+  const exampleSchema =
+    inferredHint === 'gym'
+      ? `{
+  "questions": [
+    { "key": "setting", "label": "Where are you?", "options": ["Home", "Gym", "Outside"] },
+    { "key": "energy", "label": "Energy right now?", "options": ["Exhausted", "Bored", "Sore"] },
+    { "key": "focus", "label": "What kind of move?", "options": ["Walk/stretch", "Bodyweight", "Weights"] },
+    { "key": "time", "label": "How much time?", "options": ["10 min", "20 min", "30 min"] }
+  ]
+}`
+      : inferredHint === 'post'
+      ? `{
+  "questions": [
+    { "key": "platform", "label": "Where will you post?", "options": ["X", "LinkedIn", "Both"] },
+    { "key": "tone", "label": "What tone fits?", "options": ["Direct", "Story", "Technical"] },
+    { "key": "angle", "label": "Core takeaway?", "options": ["Lesson learned", "Hot take", "Build update"] }
+  ]
+}`
+      : `{
+  "questions": [
+    { "key": "level", "label": "Your starting level?", "options": ["Zero basics", "Know concepts", "Revising"] },
+    { "key": "format", "label": "Best way to learn?", "options": ["Simple analogy", "Worked example", "Step-by-step"] },
+    { "key": "goal", "label": "What counts as a win?", "options": ["Big picture", "Solve 1 problem", "Make quick notes"] },
+    { "key": "time", "label": "How much time?", "options": ["10 min", "15 min", "30 min"] }
+  ]
+}`;
 
   const systemPrompt = [
-    'You are NudgeZero. Before generating a plan, ask 2 or 3 super-short clarifying questions with 3 crisp clickable choices each so the plan is actually useful.',
+    'You are NudgeZero. Before generating a plan, ask 3 or 4 super-short, DOMAIN-SPECIFIC clarifying questions with 3 crisp clickable choices each so your plan is genuinely solid and tailored.',
+    'Do NOT ask generic filler like "Where are you?" for a coding/reading/learning question. Ask about level, format, exact goal, and time.',
     'Keep each question under 6 words and each option 1-3 words. No em-dashes. Return ONLY valid JSON.',
     isIndic
       ? `Write question labels and option labels in ${lang.label} (${lang.code}) native script, keep "key" in English.`
@@ -306,20 +353,20 @@ export async function generateClarifyQuestions({ transcript, mode = 'general', l
 
   const userPrompt = [
     `USER RANT: ${transcript}`,
-    `DETECTED MODE: ${mode}`,
-    `STRICT JSON SCHEMA:\n{\n  "questions": [\n    { "key": "setting", "label": "Where are you?", "options": ["Home", "Gym", "Outside"] },\n    { "key": "energy", "label": "How do you feel?", "options": ["Exhausted", "Bored", "Sore"] },\n    { "key": "time", "label": "How much time?", "options": ["10 min", "20 min", "40 min"] }\n  ]\n}`,
+    `LIKELY MODE: ${inferredHint}`,
+    `STRICT JSON SCHEMA (adapt labels/options specifically to the user's topic!):\n${exampleSchema}`,
   ].join('\n\n');
 
   const { parsed, inputTokens, outputTokens, estimatedCostInr } = await runJsonChat({
     systemPrompt,
     userPrompt,
-    maxTokens: 350,
-    note: `Clarify ${mode} (${lang.code})`,
+    maxTokens: 480,
+    note: `Clarify ${inferredHint} (${lang.code})`,
   });
 
   const questions = Array.isArray(parsed?.questions)
     ? parsed.questions
-        .slice(0, 3)
+        .slice(0, 4)
         .filter((q) => q && q.label && Array.isArray(q.options) && q.options.length >= 2)
         .map((q, idx) => ({
           key: String(q.key || `q${idx + 1}`),

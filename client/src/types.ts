@@ -29,15 +29,18 @@ export interface ExerciseItem {
 export interface StepItem {
   label: string;
   minutes: number;
+  detail?: string;
 }
 
 export interface ExecutionArtifact {
   mode: string;
   title: string;
   durationMinutes?: number;
+  quickBrief?: string;
   firstPhysicalAction?: string;
   exercises?: ExerciseItem[];
   steps?: StepItem[];
+  doneCheck?: string;
   recapPoints?: string[];
   recallQuestion?: string;
   answerHint?: string;
