@@ -44,7 +44,7 @@ interface ActionArtifactCardProps {
   onToggleComplete: () => void;
   onTranslate: (targetCode: string, text: string) => Promise<string>;
   onShrinkFurther: () => Promise<void>;
-  onRefinePlan: (payload: { instruction?: string; audioBlob?: Blob; durationSec?: number }) => Promise<void>;
+  onRefinePlan: (payload: { instruction?: string; audioBlob?: Blob; durationSec?: number }) => Promise<string | void>;
   onFixTranscript?: (correctedText: string) => Promise<void>;
   onClarifyPlan?: () => Promise<ClarifyQuestion[]>;
   onRebuildWithAnswers?: (answers: Record<string, string>) => Promise<void>;
@@ -151,7 +151,17 @@ export function ActionArtifactCard({
     setRecallResult(null);
     setEditableX((artifact.xDraft || artifact.draft || '').slice(0, MAX_X_CHARS));
     setEditableLi(artifact.linkedInDraft || artifact.draft || '');
-  }, [artifact.title, artifact.xDraft, artifact.draft, artifact.linkedInDraft, transcript]);
+  }, [
+    artifact.title,
+    artifact.xDraft,
+    artifact.draft,
+    artifact.linkedInDraft,
+    transcript,
+    artifact.mode,
+    artifact.firstPhysicalAction,
+    artifact.exercises?.length,
+    artifact.steps?.length,
+  ]);
 
   useEffect(() => {
     const el = audioRef.current;
@@ -305,8 +315,12 @@ export function ActionArtifactCard({
         setAdjustError(null);
         setAdjusting(true);
         try {
-          await onRefinePlan({ audioBlob: blob, durationSec: dur });
-          setAdjustNote('Plan updated from your voice note.');
+          const heardText = await onRefinePlan({ audioBlob: blob, durationSec: dur });
+          setAdjustNote(
+            heardText
+              ? `Updated from voice: "${heardText}"`
+              : 'Plan updated from your voice note.'
+          );
         } catch (err) {
           setAdjustError(err instanceof Error ? err.message : 'Could not update the plan.');
         } finally {
@@ -1129,14 +1143,14 @@ export function ActionArtifactCard({
         )}
       </div>
 
-      {/* Bottom Action Dock */}
-      <div className="flex flex-wrap items-center gap-2 pt-1">
+      {/* Bottom Action Dock — symmetric 2-col + full-width Mark done on phone, crisp single row on desktop */}
+      <div className="grid grid-cols-2 gap-2 pt-1 sm:flex sm:flex-wrap sm:items-center">
         {canShrinkAgain && (
           <button
             type="button"
             onClick={handleShrink}
             disabled={shrinking}
-            className="nz-pill flex min-h-10 items-center gap-1.5 px-4 text-[13px] font-medium disabled:opacity-50"
+            className="nz-pill flex min-h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-[13px] font-medium disabled:opacity-50 sm:w-auto sm:px-4"
           >
             {shrinking ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.6} />
@@ -1147,12 +1161,12 @@ export function ActionArtifactCard({
           </button>
         )}
 
-        <div className="relative">
+        <div className={`relative ${canShrinkAgain ? '' : 'col-span-2 sm:col-span-1'}`}>
           <button
             type="button"
             onClick={() => setTranslateOpen((v) => !v)}
             disabled={translating}
-            className="nz-pill nz-beacon flex min-h-10 items-center gap-1.5 px-4 text-[13px] font-medium disabled:opacity-50"
+            className="nz-pill nz-beacon flex min-h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap px-3.5 text-[13px] font-medium disabled:opacity-50 sm:w-auto sm:px-4"
             style={{ color: 'var(--nz-ink)', borderColor: 'var(--nz-border-strong)' }}
           >
             {translating ? (
@@ -1245,7 +1259,7 @@ export function ActionArtifactCard({
         <button
           type="button"
           onClick={onToggleComplete}
-          className={`ml-auto flex min-h-10 items-center gap-1.5 px-4 text-[13px] font-medium transition ${
+          className={`col-span-2 flex min-h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap px-4 text-[13px] font-medium transition sm:col-span-1 sm:ml-auto sm:w-auto ${
             completed ? 'nz-accent-badge' : 'nz-pill'
           }`}
         >

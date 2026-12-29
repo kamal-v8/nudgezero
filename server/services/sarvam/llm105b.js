@@ -381,14 +381,42 @@ export async function generateClarifyQuestions({ transcript, mode = 'general', l
 // "Talk back / adjust": updates an existing Move plan based on user's follow-up note or voice reply.
 export async function refineArtifact({ transcript, artifact, instruction, languageCode = 'en-IN' }) {
   const lang = resolveLanguage(languageCode);
-  const mode = artifact?.mode || 'general';
+  const prevMode = artifact?.mode || 'general';
   const isIndic = lang.code !== 'en-IN';
+  const lowerInst = String(instruction || '').toLowerCase();
+  const gymDismissed =
+    /\b(finished|done with|completed|already did|already went|did my|skip|no|not|instead of|forget|stop|drop|after)\s+(the\s+|my\s+)?(gym|workout|exercise|training)\b/.test(
+      lowerInst
+    ) || /\b(gym|workout|exercise)\s+(is\s+)?(done|finished|complete|completed|over)\b/.test(lowerInst);
+  const mentionsReadingOrStudy =
+    /\b(read|reading|book|chapter|study|studying|learn|learning|republic|plato|explain|summary|notes|python|code|cuda|ml|skill|math|exam|concept|understand|focus)\b/.test(
+      lowerInst
+    );
+  const mentionsGym =
+    !gymDismissed &&
+    /\b(gym|workout|squat|pushup|exercise|dumbbell|bodyweight|leg day|chest|stretch|cardio|walk)\b/.test(
+      lowerInst
+    );
+  const wantsPost = /\b(tweet|linkedin|x post|thread|draft post)\b/.test(lowerInst);
+  const targetMode = wantsPost
+    ? 'post'
+    : mentionsReadingOrStudy && !mentionsGym
+    ? 'skill'
+    : mentionsGym && !mentionsReadingOrStudy
+    ? 'gym'
+    : gymDismissed && prevMode === 'gym'
+    ? 'skill'
+    : prevMode;
 
   const systemPrompt = [
     'You are NudgeZero updating an existing action plan based on the user follow-up instruction.',
-    'USER ADJUSTMENT is the HIGHEST PRIORITY OVERRIDE. If the user corrects a misunderstood word, topic, or speech-to-text error (for example: "I meant inference engineering, not influence engineering"), COMPLETELY discard the wrong concepts from CURRENT PLAN and build a brand-new, accurate plan for the corrected topic from scratch.',
-    'For learning/reading tasks, ALWAYS teach the real core concept in "quickBrief" and give 4 concrete ordered steps with specific "detail" guidance and a tangible "doneCheck". NEVER give hollow advice like "search Google" or "close the tab", and NEVER repeat duplicate words in the title.',
-    'Never output generic placeholders or em-dashes. Return ONLY valid JSON matching the exact mode schema.',
+    'USER ADJUSTMENT is the HIGHEST PRIORITY OVERRIDE.',
+    'CRITICAL RULES:',
+    '1. NEVER only rewrite "spokenScript" while leaving "exercises" or "steps" unchanged. Every adjustment MUST visibly rewrite the actionable checklist items, title, duration, and first action to reflect the NEW information (completed steps, time constraints, swapped topic, or preferences).',
+    '2. If the user says they already did part of the task, remove what is done and give ONLY the remaining next steps.',
+    '3. If the user corrects a misunderstood topic or shifts focus (e.g., reading a book instead of gym, or ML inference instead of influence), COMPLETELY discard the old checklist and build a brand-new plan for the requested topic.',
+    '4. NEVER invent dates, months, times, or details the user did not say (no random "not March" or fake deadlines).',
+    '5. Never give hollow advice like "search Google" or "close the tab", and never repeat duplicate words in the title. Do NOT use em-dashes. Return ONLY valid JSON matching the exact mode schema.',
     isIndic
       ? `Write all user-facing values and spokenScript in ${lang.label} (${lang.code}) native script.`
       : 'Write crisp, practical, accurate English.',
@@ -396,21 +424,24 @@ export async function refineArtifact({ transcript, artifact, instruction, langua
 
   const userPrompt = [
     `USER ADJUSTMENT (HIGHEST PRIORITY OVERRIDE): ${instruction}`,
-    `ORIGINAL RANT (may contain a speech-to-text typo overridden above): ${transcript || ''}`,
-    `CURRENT PLAN (replace completely if topic changed/corrected): ${JSON.stringify(artifact || {}).slice(0, 1800)}`,
-    `STRICT JSON SCHEMA:\n${modeSchemaInstruction(mode)}`,
+    `ORIGINAL RANT: ${transcript || ''}`,
+    `TARGET MODE: ${targetMode} (previous mode: ${prevMode})`,
+    `CURRENT PLAN (update visibly — replace completely if topic/progress shifted): ${JSON.stringify(artifact || {}).slice(0, 1800)}`,
+    `STRICT JSON SCHEMA:\n${modeSchemaInstruction(targetMode)}`,
   ].join('\n\n');
 
   const { parsed, inputTokens, outputTokens, estimatedCostInr } = await runJsonChat({
     systemPrompt,
     userPrompt,
-    maxTokens: mode === 'books' ? 1550 : 1500,
-    note: `Refine ${mode} (${lang.code})`,
+    maxTokens: targetMode === 'books' ? 1550 : 1500,
+    note: `Refine ${targetMode} (${lang.code})`,
   });
 
   if (parsed && typeof parsed === 'object') {
-    const updated = { ...parsed, mode };
-    if (mode === 'post') {
+    const updated = { ...parsed, mode: targetMode };
+    if (targetMode !== 'gym') delete updated.exercises;
+    if (targetMode === 'gym') delete updated.steps;
+    if (targetMode === 'post') {
       const xRaw = updated.xDraft || updated.draft || '';
       updated.xDraft = clampXDraft(xRaw);
       updated.draft = updated.xDraft;

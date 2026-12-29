@@ -464,6 +464,10 @@ export default function App() {
     setCurrent({
       ...current,
       session: data.session || current.session,
+      diagnosis:
+        data.artifact?.mode && data.artifact.mode !== current.diagnosis.mode
+          ? { ...current.diagnosis, mode: data.artifact.mode }
+          : current.diagnosis,
       artifact: data.artifact,
       spokenScript: data.spokenScript,
       pipelineTrace: data.pipelineTrace || current.pipelineTrace,
@@ -472,6 +476,7 @@ export default function App() {
     if (data.session) {
       setSessions((prev) => prev.map((s) => (s.id === data.session.id ? data.session : s)));
     }
+    return typeof data.instruction === 'string' ? data.instruction : undefined;
   }
 
   function handleOpenMemory(id: number) {
@@ -742,7 +747,46 @@ export default function App() {
           {/* TAB 1: SPEAK */}
           {tab === 'speak' && (
             <section className="flex flex-1 flex-col justify-between gap-4">
-              <div className="text-center">
+              <div className="space-y-3 text-center">
+                {demoChipOpen && (
+                  <div className="flex justify-center lg:hidden">
+                    <div
+                      className="inline-flex h-9 items-center overflow-hidden border"
+                      style={{
+                        background: 'var(--nz-surface)',
+                        borderColor: 'var(--nz-border-strong)',
+                        borderRadius: 'var(--nz-radius-pill)',
+                      }}
+                    >
+                      <a
+                        href="https://youtu.be/lRhgiH-Ms2M"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex h-full items-center gap-1.5 whitespace-nowrap pl-3 pr-2 text-[12px] font-medium"
+                        style={{ color: 'var(--nz-ink)' }}
+                      >
+                        <Play className="h-3 w-3 shrink-0" style={{ color: 'var(--nz-accent)' }} strokeWidth={2.2} />
+                        Watch demo (1:49)
+                      </a>
+                      <button
+                        type="button"
+                        aria-label="Dismiss watch demo link"
+                        onClick={() => {
+                          setDemoChipOpen(false);
+                          try {
+                            sessionStorage.setItem('nz_demo_chip_dismissed', '1');
+                          } catch {
+                            // Optional
+                          }
+                        }}
+                        className="flex h-full w-8 items-center justify-center border-l"
+                        style={{ borderColor: 'var(--nz-border)', color: 'var(--nz-ink-muted)' }}
+                      >
+                        <X className="h-3 w-3" strokeWidth={1.6} />
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <h1
                   className="nz-display text-[32px] leading-[1.06] sm:text-[44px]"
                   style={{ color: 'var(--nz-ink)' }}
