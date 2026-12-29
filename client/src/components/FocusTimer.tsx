@@ -120,10 +120,12 @@ export function FocusTimer({
             type="button"
             onClick={() => setFocusOverlay(true)}
             aria-label="Open full-screen focus mode"
-            className="flex h-9 w-9 items-center justify-center rounded-full transition"
-            style={{ background: 'var(--nz-surface-elevated)', color: 'var(--nz-ink-muted)' }}
+            title="Full-screen focus mode"
+            className="nz-pill nz-beacon flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 text-[12px] font-medium sm:w-auto sm:px-3"
+            style={{ color: 'var(--nz-ink)', borderColor: 'var(--nz-border-strong)' }}
           >
-            <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+            <Maximize2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
+            <span className="hidden sm:inline">Focus</span>
           </button>
         </div>
 

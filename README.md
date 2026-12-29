@@ -5,13 +5,13 @@
 <h1 align="center">NudgeZero</h1>
 
 <p align="center">
-  <b>Rant it out. Move in ten.</b><br/>
+  <b>Rant it out. Break it down.</b><br/>
   Turn procrastination into a tailored action plan and spoken coach in any of 10 Indian languages.
 </p>
 
 <p align="center">
   <a href="https://nudgezero-production.up.railway.app"><img src="https://img.shields.io/badge/LIVE-Railway-e96c2f?style=for-the-badge&labelColor=0b0b0d&logo=railway&logoColor=white" alt="Live on Railway" /></a>
-  <a href="https://youtu.be/coOXJLTJc7k"><img src="https://img.shields.io/badge/DEMO-YouTube-e96c2f?style=for-the-badge&labelColor=0b0b0d&logo=youtube&logoColor=white" alt="Demo video" /></a>
+  <a href="https://youtu.be/lRhgiH-Ms2M"><img src="https://img.shields.io/badge/DEMO-YouTube-e96c2f?style=for-the-badge&labelColor=0b0b0d&logo=youtube&logoColor=white" alt="Demo video on YouTube" /></a>
   <img src="https://img.shields.io/badge/SARVAM%20APIs-8-f4f4f6?style=for-the-badge&labelColor=0b0b0d" alt="8 Sarvam APIs" />
   <img src="https://img.shields.io/badge/LANGUAGES-10%20Indic-1f9d55?style=for-the-badge&labelColor=0b0b0d" alt="10 Indian languages" />
   <img src="https://img.shields.io/badge/TRACK-05%20Stop%20Procrastinating-f4f4f6?style=for-the-badge&labelColor=0b0b0d" alt="Track 05" />
@@ -19,7 +19,7 @@
 
 <p align="center">
   <a href="https://nudgezero-production.up.railway.app"><b>Live App</b></a> ·
-  <a href="https://youtu.be/coOXJLTJc7k"><b>Demo Video</b></a> ·
+  <a href="https://youtu.be/lRhgiH-Ms2M"><b>Demo Video (1:49)</b></a> ·
   <a href="#pipeline"><b>8-API Pipeline</b></a> ·
   <a href="#run-locally"><b>Run Locally</b></a>
 </p>

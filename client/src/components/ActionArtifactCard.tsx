@@ -839,13 +839,13 @@ export function ActionArtifactCard({
             type="button"
             onClick={() => setTranslateOpen((v) => !v)}
             disabled={translating}
-            className="nz-pill flex min-h-10 items-center gap-1.5 px-4 text-[13px] font-medium"
-            style={{ color: 'var(--nz-ink-muted)' }}
+            className="nz-pill nz-beacon flex min-h-10 items-center gap-1.5 px-4 text-[13px] font-medium disabled:opacity-50"
+            style={{ color: 'var(--nz-ink)', borderColor: 'var(--nz-border-strong)' }}
           >
             {translating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.6} />
+              <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
             ) : (
-              <Languages className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <Languages className="h-3.5 w-3.5" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
             )}
             Translate
           </button>

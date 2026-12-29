@@ -3,16 +3,19 @@ import {
   ArrowUp,
   ChevronRight,
   Clock,
+  Info,
   Mic,
   Palette,
   Play,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { DESIGN_MAP, DESIGNS, resolveDesignId, type DesignId } from './designs';
 import { ActionArtifactCard } from './components/ActionArtifactCard';
 import { BookPageUploader } from './components/BookPageUploader';
 import { DesignStudio } from './components/DesignStudio';
 import { GradientBackdrop } from './components/GradientBackdrop';
+import { GuideModal } from './components/GuideModal';
 import { LanguagePill } from './components/LanguagePill';
 import { QuickPalette, type PaletteSample } from './components/QuickPalette';
 import { VoiceOrb } from './components/VoiceOrb';
@@ -151,6 +154,14 @@ export default function App() {
   const [undoBackup, setUndoBackup] = useState<NudgeSession[] | null>(null);
   const [rawBackup, setRawBackup] = useState<unknown[] | null>(null);
   const [studioOpen, setStudioOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [demoChipOpen, setDemoChipOpen] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('nz_demo_chip_dismissed') !== '1';
+    } catch {
+      return true;
+    }
+  });
   const [isMicRecording, setIsMicRecording] = useState(false);
   const [clarifying, setClarifying] = useState(false);
   const [clarifyQuestions, setClarifyQuestions] = useState<ClarifyQuestion[]>([]);
@@ -569,7 +580,7 @@ export default function App() {
           borderColor: 'var(--nz-border)',
         }}
       >
-        <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-4 px-5 sm:px-8">
+        <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-8">
           <button
             type="button"
             onClick={() => goToTab('speak')}
@@ -605,7 +616,17 @@ export default function App() {
             </span>
           </button>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              aria-label="How NudgeZero works"
+              className="nz-btn-primary nz-beacon inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap px-2.5 text-[12px] font-medium lg:hidden"
+            >
+              <Info className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
+              <span className="sm:hidden">Guide</span>
+              <span className="hidden sm:inline">How it works</span>
+            </button>
             <LanguagePill
               languages={languages}
               selected={selectedLang}
@@ -631,7 +652,7 @@ export default function App() {
           {/* TAB 1: SPEAK */}
           {tab === 'speak' && (
             <section className="flex flex-1 flex-col justify-between gap-4">
-              <div className="space-y-2 text-center">
+              <div className="text-center">
                 <h1
                   className="nz-display text-[32px] leading-[1.06] sm:text-[44px]"
                   style={{ color: 'var(--nz-ink)' }}
@@ -642,11 +663,8 @@ export default function App() {
                     ? 'Rant. Diagnose. Execute.'
                     : designId === 'wabisabi'
                     ? 'Speak it. Begin small.'
-                    : 'Rant it out. Move in ten.'}
+                    : 'Rant it out. Break it down.'}
                 </h1>
-                <p className="text-[14px]" style={{ color: 'var(--nz-ink-muted)' }}>
-                  Voice to blocker diagnosis, tailored plan, and spoken coach
-                </p>
               </div>
 
               <div className="flex flex-col items-center gap-4">
@@ -834,7 +852,11 @@ export default function App() {
 
                 {/* Sample Prompts — hide while clarifying interview is open so composer stays clear of bottom dock */}
                 {clarifyQuestions.length === 0 && (
-                <div className="divide-y border-t border-b" style={{ borderColor: 'var(--nz-border)' }}>
+                <div>
+                  <p className="px-1 pb-2 text-[12px] font-medium" style={{ color: 'var(--nz-ink-dim)' }}>
+                    Suggestions
+                  </p>
+                  <div className="divide-y border-t border-b" style={{ borderColor: 'var(--nz-border)' }}>
                   {SAMPLES.map((sample) => (
                     <button
                       key={sample.id}
@@ -852,6 +874,7 @@ export default function App() {
                       </span>
                     </button>
                   ))}
+                  </div>
                 </div>
                 )}
               </div>
@@ -1174,6 +1197,66 @@ export default function App() {
         })}
       </nav>
 
+      {/* Floating Demo & Info Pills on desktop (header pill used below 1024px so nothing overlaps the nav dock) */}
+      {!isMicRecording && !guideOpen && !studioOpen && !paletteOpen && (
+        <div className="fixed bottom-5 right-6 z-30 hidden flex-col items-end gap-2 lg:flex">
+          {demoChipOpen && (
+            <div
+              className="flex h-10 items-center overflow-hidden border"
+              style={{
+                background: 'color-mix(in srgb, var(--nz-surface-solid) 92%, transparent)',
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+                borderColor: 'var(--nz-border-strong)',
+                borderRadius: 'var(--nz-radius-pill)',
+                boxShadow: 'var(--nz-shadow)',
+              }}
+            >
+              <a
+                href="https://youtu.be/lRhgiH-Ms2M"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex h-full items-center gap-2 whitespace-nowrap pl-3.5 pr-2 text-[13px] font-medium transition hover:opacity-85"
+                style={{ color: 'var(--nz-ink)' }}
+              >
+                <Play className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--nz-accent)' }} strokeWidth={2.2} />
+                Watch demo
+              </a>
+              <button
+                type="button"
+                aria-label="Dismiss watch demo link"
+                onClick={() => {
+                  setDemoChipOpen(false);
+                  try {
+                    sessionStorage.setItem('nz_demo_chip_dismissed', '1');
+                  } catch {
+                    // Optional
+                  }
+                }}
+                className="flex h-full w-9 items-center justify-center border-l transition hover:opacity-100"
+                style={{
+                  borderColor: 'var(--nz-border)',
+                  color: 'var(--nz-ink-muted)',
+                }}
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={1.6} />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            aria-label="How NudgeZero works"
+            className="nz-btn-primary nz-beacon inline-flex h-11 items-center gap-2 whitespace-nowrap px-4 text-[13px] font-medium"
+            style={{ boxShadow: 'var(--nz-shadow)' }}
+          >
+            <Info className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+            How it works
+          </button>
+        </div>
+      )}
+
       {/* Undo Toast */}
       {undoBackup && (
         <div className="nz-modal fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 px-5 py-2.5">
@@ -1195,6 +1278,13 @@ export default function App() {
         onSelect={setDesignId}
         open={studioOpen}
         onClose={() => setStudioOpen(false)}
+      />
+
+      {/* Interactive Guide & Demo Modal */}
+      <GuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onTrySample={() => handleSample(SAMPLES[0])}
       />
 
       {/* Cmd+K Quick Launchpad */}

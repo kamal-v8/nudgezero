@@ -118,6 +118,28 @@
   }
 }
 
+/* Subtle pulse ring for high-value actions (Focus mode, Translate, Guide) */
+@keyframes nz-beacon-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--nz-accent) 24%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--nz-accent) 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--nz-accent) 0%, transparent);
+  }
+}
+
+.nz-beacon {
+  animation: nz-beacon-ring 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.nz-beacon:hover,
+.nz-beacon:focus-visible {
+  animation-play-state: paused;
+}
+
 /* Scoped Uiverse Cloud Loader (andrew-manzyk/smart-ladybug-8) */
 .nz-cloud-loader {
   --nz-cloud-size: 72px;
