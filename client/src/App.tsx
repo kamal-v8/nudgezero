@@ -185,6 +185,7 @@ export default function App() {
 
   const textInputRef = useRef<HTMLInputElement | null>(null);
   const audioUnlockedRef = useRef(false);
+  const playedAudioKeysRef = useRef<Set<string>>(new Set());
   const undoTimerRef = useRef<number | null>(null);
   const micEnergyRef = useRef(0);
 
@@ -388,6 +389,15 @@ export default function App() {
     form.append('languageCode', current.session.languageCode || selectedLang);
     form.append('modeOverride', current.diagnosis.mode || 'auto');
     form.append('contextAnswers', JSON.stringify(answers));
+    await submitNudge(form);
+  }
+
+  async function handleFixTranscript(correctedText: string) {
+    if (!current || !correctedText.trim()) return;
+    const form = new FormData();
+    form.append('text', correctedText.trim());
+    form.append('languageCode', current.session.languageCode || selectedLang);
+    form.append('modeOverride', current.diagnosis.mode || 'auto');
     await submitNudge(form);
   }
 
@@ -992,28 +1002,39 @@ export default function App() {
                   <div className="skeleton-shimmer h-[180px] w-full" style={{ borderRadius: 'var(--nz-radius)' }} />
                   <div className="skeleton-shimmer h-[112px] w-full" style={{ borderRadius: 'var(--nz-radius)' }} />
                 </div>
-              ) : current ? (
+              ) : current ? (() => {
+                const audioKey = current.audio?.base64
+                  ? `${current.session.id}:${current.audio.base64.slice(0, 32)}`
+                  : '';
+                const shouldAutoPlay =
+                  autoPlay && Boolean(audioKey) && !playedAudioKeysRef.current.has(audioKey);
+                return (
                 <ActionArtifactCard
                   diagnosis={current.diagnosis}
                   artifact={current.artifact}
+                  transcript={current.session.transcript}
                   spokenScript={current.spokenScript}
                   audio={current.audio}
                   pipelineTrace={current.pipelineTrace || current.session.pipelineTrace || []}
                   languages={languages}
                   memoryMatch={current.memoryMatch || null}
                   completed={current.session.completed}
-                  autoPlay={autoPlay}
+                  autoPlay={shouldAutoPlay}
+                  audioKey={audioKey}
+                  onAutoPlayConsumed={(k) => playedAudioKeysRef.current.add(k)}
                   onToggleComplete={handleToggleComplete}
                   onTranslate={handleTranslate}
                   onShrinkFurther={handleShrinkFurther}
                   onRefinePlan={handleRefinePlan}
+                  onFixTranscript={handleFixTranscript}
                   onClarifyPlan={handleClarifyFromMove}
                   onRebuildWithAnswers={handleRebuildWithAnswers}
                   onOpenMemory={handleOpenMemory}
                   onCheckRecall={handleCheckRecall}
                   onUserGesture={unlockAudio}
                 />
-              ) : (
+                );
+              })() : (
                 <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
                   <h1 className="nz-display text-[28px] leading-[1.12] sm:text-[32px]" style={{ color: 'var(--nz-ink)' }}>
                     No active move

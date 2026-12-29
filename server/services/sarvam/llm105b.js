@@ -386,24 +386,25 @@ export async function refineArtifact({ transcript, artifact, instruction, langua
 
   const systemPrompt = [
     'You are NudgeZero updating an existing action plan based on the user follow-up instruction.',
-    'Keep everything concrete and tailored to the new constraint (e.g., no equipment, less time, tougher hook, legs instead of push).',
+    'USER ADJUSTMENT is the HIGHEST PRIORITY OVERRIDE. If the user corrects a misunderstood word, topic, or speech-to-text error (for example: "I meant inference engineering, not influence engineering"), COMPLETELY discard the wrong concepts from CURRENT PLAN and build a brand-new, accurate plan for the corrected topic from scratch.',
+    'For learning/reading tasks, ALWAYS teach the real core concept in "quickBrief" and give 4 concrete ordered steps with specific "detail" guidance and a tangible "doneCheck". NEVER give hollow advice like "search Google" or "close the tab", and NEVER repeat duplicate words in the title.',
     'Never output generic placeholders or em-dashes. Return ONLY valid JSON matching the exact mode schema.',
     isIndic
       ? `Write all user-facing values and spokenScript in ${lang.label} (${lang.code}) native script.`
-      : 'Write crisp, practical English.',
+      : 'Write crisp, practical, accurate English.',
   ].join('\n');
 
   const userPrompt = [
-    `ORIGINAL RANT: ${transcript || ''}`,
-    `CURRENT PLAN: ${JSON.stringify(artifact || {}).slice(0, 1800)}`,
-    `USER ADJUSTMENT: ${instruction}`,
+    `USER ADJUSTMENT (HIGHEST PRIORITY OVERRIDE): ${instruction}`,
+    `ORIGINAL RANT (may contain a speech-to-text typo overridden above): ${transcript || ''}`,
+    `CURRENT PLAN (replace completely if topic changed/corrected): ${JSON.stringify(artifact || {}).slice(0, 1800)}`,
     `STRICT JSON SCHEMA:\n${modeSchemaInstruction(mode)}`,
   ].join('\n\n');
 
   const { parsed, inputTokens, outputTokens, estimatedCostInr } = await runJsonChat({
     systemPrompt,
     userPrompt,
-    maxTokens: mode === 'books' ? 1300 : 1200,
+    maxTokens: mode === 'books' ? 1550 : 1500,
     note: `Refine ${mode} (${lang.code})`,
   });
 

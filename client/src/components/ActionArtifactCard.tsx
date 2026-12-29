@@ -31,6 +31,7 @@ import { PipelineTraceDrawer } from './PipelineTraceDrawer';
 interface ActionArtifactCardProps {
   diagnosis: Diagnosis;
   artifact: ExecutionArtifact;
+  transcript?: string;
   spokenScript: string;
   audio: AudioPayload | null;
   pipelineTrace: PipelineTraceItem[];
@@ -38,10 +39,13 @@ interface ActionArtifactCardProps {
   memoryMatch?: MemoryMatch | null;
   completed: boolean;
   autoPlay: boolean;
+  onAutoPlayConsumed?: (audioKey: string) => void;
+  audioKey?: string;
   onToggleComplete: () => void;
   onTranslate: (targetCode: string, text: string) => Promise<string>;
   onShrinkFurther: () => Promise<void>;
   onRefinePlan: (payload: { instruction?: string; audioBlob?: Blob; durationSec?: number }) => Promise<void>;
+  onFixTranscript?: (correctedText: string) => Promise<void>;
   onClarifyPlan?: () => Promise<ClarifyQuestion[]>;
   onRebuildWithAnswers?: (answers: Record<string, string>) => Promise<void>;
   onOpenMemory?: (id: number) => void;
@@ -61,6 +65,7 @@ const BLOCKER_PLAIN: Record<string, string> = {
 
 export function ActionArtifactCard({
   artifact,
+  transcript,
   spokenScript,
   audio,
   diagnosis,
@@ -69,10 +74,13 @@ export function ActionArtifactCard({
   memoryMatch = null,
   completed,
   autoPlay,
+  onAutoPlayConsumed,
+  audioKey,
   onToggleComplete,
   onTranslate,
   onShrinkFurther,
   onRefinePlan,
+  onFixTranscript,
   onClarifyPlan,
   onRebuildWithAnswers,
   onOpenMemory,
@@ -99,9 +107,14 @@ export function ActionArtifactCard({
   const [adjusting, setAdjusting] = useState(false);
   const [adjustError, setAdjustError] = useState<string | null>(null);
   const [adjustRecording, setAdjustRecording] = useState(false);
+  const [adjustSec, setAdjustSec] = useState(0);
+  const [adjustNote, setAdjustNote] = useState<string | null>(null);
   const adjustRecorderRef = useRef<MediaRecorder | null>(null);
   const adjustChunksRef = useRef<BlobPart[]>([]);
   const adjustStartRef = useRef<number>(0);
+  const adjustTimerRef = useRef<number | null>(null);
+  const [editingTranscript, setEditingTranscript] = useState(false);
+  const [draftTranscript, setDraftTranscript] = useState('');
   const [clarifyOpen, setClarifyOpen] = useState(false);
   const [clarifyLoading, setClarifyLoading] = useState(false);
   const [clarifyQs, setClarifyQs] = useState<ClarifyQuestion[]>([]);
@@ -130,22 +143,29 @@ export function ActionArtifactCard({
     setClarifyAnswers({});
     setClarifyExtra('');
     setClarifyError(null);
+    setEditingTranscript(false);
+    setDraftTranscript(transcript || '');
     setCopied(false);
     setPostTab('x');
     setRecallText('');
     setRecallResult(null);
     setEditableX((artifact.xDraft || artifact.draft || '').slice(0, MAX_X_CHARS));
     setEditableLi(artifact.linkedInDraft || artifact.draft || '');
-  }, [artifact.title, artifact.xDraft, artifact.draft, artifact.linkedInDraft]);
+  }, [artifact.title, artifact.xDraft, artifact.draft, artifact.linkedInDraft, transcript]);
 
   useEffect(() => {
     const el = audioRef.current;
     if (!el || !audio?.base64) return;
     el.src = `data:${audio.mimeType};base64,${audio.base64}`;
-    if (autoPlay) {
+    if (autoPlay && audioKey) {
+      onAutoPlayConsumed?.(audioKey);
       el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
     }
-  }, [audio?.base64, audio?.mimeType, autoPlay]);
+    return () => {
+      el.pause();
+      setPlaying(false);
+    };
+  }, [audio?.base64, audio?.mimeType, autoPlay, audioKey]);
 
   function toggleAudio() {
     onUserGesture?.();
@@ -234,9 +254,11 @@ export function ActionArtifactCard({
     if (!text || adjusting) return;
     onUserGesture?.();
     setAdjustError(null);
+    setAdjustNote(null);
     setAdjusting(true);
     try {
       await onRefinePlan({ instruction: text });
+      setAdjustNote(`Updated using: "${text}"`);
       setAdjustText('');
     } catch (err) {
       setAdjustError(err instanceof Error ? err.message : 'Could not update the plan.');
@@ -251,6 +273,8 @@ export function ActionArtifactCard({
       adjustRecorderRef.current.stop();
       return;
     }
+    setAdjustError(null);
+    setAdjustNote(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -265,14 +289,24 @@ export function ActionArtifactCard({
         if (ev.data.size > 0) adjustChunksRef.current.push(ev.data);
       };
       recorder.onstop = async () => {
+        if (adjustTimerRef.current) {
+          window.clearInterval(adjustTimerRef.current);
+          adjustTimerRef.current = null;
+        }
         const dur = Math.min(20, Math.max(0.5, (Date.now() - adjustStartRef.current) / 1000));
         stream.getTracks().forEach((t) => t.stop());
         setAdjustRecording(false);
+        setAdjustSec(0);
         const blob = new Blob(adjustChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (blob.size < 200) {
+          setAdjustError('Recording was too short. Hold and speak a short phrase.');
+          return;
+        }
         setAdjustError(null);
         setAdjusting(true);
         try {
           await onRefinePlan({ audioBlob: blob, durationSec: dur });
+          setAdjustNote('Plan updated from your voice note.');
         } catch (err) {
           setAdjustError(err instanceof Error ? err.message : 'Could not update the plan.');
         } finally {
@@ -280,13 +314,23 @@ export function ActionArtifactCard({
         }
       };
       adjustStartRef.current = Date.now();
+      setAdjustSec(0);
       setAdjustRecording(true);
+      adjustTimerRef.current = window.setInterval(() => {
+        setAdjustSec(Math.floor((Date.now() - adjustStartRef.current) / 1000));
+      }, 250);
       recorder.start();
       window.setTimeout(() => {
         if (recorder.state === 'recording') recorder.stop();
       }, 20_000);
     } catch {
+      if (adjustTimerRef.current) {
+        window.clearInterval(adjustTimerRef.current);
+        adjustTimerRef.current = null;
+      }
       setAdjustRecording(false);
+      setAdjustSec(0);
+      setAdjustError('Microphone blocked or unavailable. Allow mic access or type your adjustment.');
     }
   }
 
@@ -388,6 +432,65 @@ export function ActionArtifactCard({
         <h1 className="nz-display text-[28px] leading-[1.12] sm:text-[36px]" style={{ color: 'var(--nz-ink)' }}>
           {artifact.title}
         </h1>
+
+        {transcript && (
+          editingTranscript && onFixTranscript ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const cleaned = draftTranscript.trim();
+                if (!cleaned) return;
+                setEditingTranscript(false);
+                await onFixTranscript(cleaned);
+              }}
+              className="flex items-center gap-2 pt-0.5"
+            >
+              <input
+                type="text"
+                value={draftTranscript}
+                onChange={(e) => setDraftTranscript(e.target.value)}
+                autoFocus
+                className="min-h-9 min-w-0 flex-1 px-3 text-[13px] outline-none"
+                style={{
+                  background: 'var(--nz-surface-elevated)',
+                  color: 'var(--nz-ink)',
+                  borderRadius: 'var(--nz-radius)',
+                  border: '1px solid var(--nz-accent)',
+                }}
+              />
+              <button type="submit" className="nz-btn-primary min-h-9 shrink-0 px-3 text-[12px] font-medium">
+                Rebuild
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditingTranscript(false)}
+                className="min-h-9 shrink-0 px-2 text-[12px]"
+                style={{ color: 'var(--nz-ink-muted)' }}
+              >
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-start justify-between gap-3 pt-0.5">
+              <p className="min-w-0 truncate text-[12px]" style={{ color: 'var(--nz-ink-dim)' }}>
+                Heard: "{transcript}"
+              </p>
+              {onFixTranscript && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftTranscript(transcript);
+                    setEditingTranscript(true);
+                  }}
+                  className="shrink-0 whitespace-nowrap text-[12px] font-medium underline underline-offset-4 transition hover:opacity-80"
+                  style={{ color: 'var(--nz-ink-muted)' }}
+                >
+                  Fix text
+                </button>
+              )}
+            </div>
+          )
+        )}
       </div>
 
       {memoryMatch && (
@@ -951,27 +1054,48 @@ export function ActionArtifactCard({
       <div className="space-y-2 pt-1">
         <form
           onSubmit={handleAdjustSubmit}
-          className="nz-surface flex items-center gap-1.5 p-1.5 pl-4"
-          style={{ borderRadius: 'var(--nz-radius-pill)' }}
+          className="nz-surface flex items-center gap-1.5 p-1.5 pl-4 transition-colors"
+          style={{
+            borderRadius: 'var(--nz-radius-pill)',
+            borderColor: adjustRecording ? 'var(--nz-accent)' : undefined,
+          }}
         >
-          <input
-            type="text"
-            value={adjustText}
-            onChange={(e) => setAdjustText(e.target.value)}
-            placeholder="Talk back: adjust this plan"
-            disabled={adjusting}
-            className="min-h-10 min-w-0 flex-1 bg-transparent text-[14px] outline-none"
-            style={{ color: 'var(--nz-ink)' }}
-          />
+          {adjustRecording ? (
+            <div className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 text-[14px]" style={{ color: 'var(--nz-ink)' }}>
+              <span className="flex h-2.5 w-2.5 shrink-0 animate-pulse rounded-full" style={{ background: 'var(--nz-accent)' }} />
+              <span className="truncate">Listening, tap stop when done</span>
+              <span className="nz-mono ml-auto pr-1 text-[12px] tabular-nums" style={{ color: 'var(--nz-accent-text)' }}>
+                0:{String(adjustSec).padStart(2, '0')}
+              </span>
+            </div>
+          ) : adjusting ? (
+            <div className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-[14px]" style={{ color: 'var(--nz-ink-muted)' }}>
+              <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" style={{ color: 'var(--nz-accent)' }} strokeWidth={1.6} />
+              <span className="truncate">Updating plan with your note...</span>
+            </div>
+          ) : (
+            <input
+              type="text"
+              value={adjustText}
+              onChange={(e) => setAdjustText(e.target.value)}
+              placeholder="Talk back: adjust or correct topic"
+              disabled={adjusting}
+              className="min-h-10 min-w-0 flex-1 bg-transparent text-[14px] outline-none"
+              style={{ color: 'var(--nz-ink)' }}
+            />
+          )}
           <button
             type="button"
             onClick={toggleAdjustVoice}
             disabled={adjusting}
             aria-label={adjustRecording ? 'Stop voice adjustment' : 'Speak plan adjustment'}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition"
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition ${
+              adjustRecording ? 'nz-beacon' : ''
+            }`}
             style={{
               background: adjustRecording ? 'var(--nz-accent)' : 'var(--nz-surface-elevated)',
-              color: adjustRecording ? 'var(--nz-accent-ink)' : 'var(--nz-ink-muted)',
+              color: adjustRecording ? 'var(--nz-accent-ink)' : 'var(--nz-ink)',
+              border: adjustRecording ? 'none' : '1px solid var(--nz-border)',
             }}
           >
             {adjustRecording ? (
@@ -982,7 +1106,7 @@ export function ActionArtifactCard({
           </button>
           <button
             type="submit"
-            disabled={adjusting || !adjustText.trim()}
+            disabled={adjusting || adjustRecording || !adjustText.trim()}
             aria-label="Update plan"
             className="nz-btn-primary flex h-9 w-9 shrink-0 items-center justify-center disabled:opacity-40"
           >
@@ -993,6 +1117,11 @@ export function ActionArtifactCard({
             )}
           </button>
         </form>
+        {adjustNote && !adjustError && (
+          <p className="px-2 text-[12px]" style={{ color: 'var(--nz-ink-muted)' }}>
+            {adjustNote}
+          </p>
+        )}
         {adjustError && (
           <p className="px-2 text-[12px]" style={{ color: 'var(--nz-accent-text)' }}>
             {adjustError}
